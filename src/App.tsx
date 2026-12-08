@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { ConfirmClearModal } from './components/ConfirmClearModal';
 import { HeaderBar } from './components/HeaderBar';
 import { PlatformSidebar } from './components/PlatformSidebar';
@@ -12,7 +12,10 @@ import {
   createInitialWorkspaceState,
   PLATFORM_ORDER,
 } from './data/platforms';
-import { createSampleArticles } from './data/samples';
+import { getSampleArticles } from './data/samples';
+import type { Locale } from './i18n';
+import { I18nContext, useI18n } from './i18n/context';
+import { I18nProvider } from './i18n/I18nProvider';
 import type { ParsedMarkdownFile } from './lib/markdown';
 import { loadWorkspaceState, saveWorkspaceState } from './lib/storage';
 import { getPreflightSummary } from './lib/validation';
@@ -27,9 +30,11 @@ import type {
 
 interface AppProps {
   publishStepDelayMs?: number;
+  initialLocale?: Locale;
 }
 
-export default function App({ publishStepDelayMs }: AppProps) {
+function WorkspaceApp({ publishStepDelayMs }: Pick<AppProps, 'publishStepDelayMs'>) {
+  const { locale } = useI18n();
   const [workspace, setWorkspace] = useState<WorkspaceState>(() => createInitialWorkspaceState());
   const [hydrated, setHydrated] = useState(false);
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
@@ -82,7 +87,10 @@ export default function App({ publishStepDelayMs }: AppProps) {
     return () => window.clearTimeout(timer);
   }, [workspace, hydrated]);
 
-  const preflight = useMemo(() => getPreflightSummary(workspace.articles), [workspace.articles]);
+  const preflight = useMemo(
+    () => getPreflightSummary(workspace.articles, locale),
+    [workspace.articles, locale],
+  );
 
   const hasAnyContent = useMemo(
     () =>
@@ -325,9 +333,9 @@ export default function App({ publishStepDelayMs }: AppProps) {
     updateWorkspace((prev) => ({
       ...prev,
       updatedAt: Date.now(),
-      articles: createSampleArticles(),
+      articles: getSampleArticles(locale),
     }));
-  }, [updateWorkspace]);
+  }, [locale, updateWorkspace]);
 
   const handleConfirmClearAll = useCallback(() => {
     updateWorkspace((prev) => ({
@@ -392,5 +400,18 @@ export default function App({ publishStepDelayMs }: AppProps) {
         onConfirm={handleConfirmClearAll}
       />
     </div>
+  );
+}
+
+export default function App({ publishStepDelayMs, initialLocale }: AppProps) {
+  const existingContext = useContext(I18nContext);
+  if (existingContext) {
+    return <WorkspaceApp publishStepDelayMs={publishStepDelayMs} />;
+  }
+
+  return (
+    <I18nProvider initialLocale={initialLocale}>
+      <WorkspaceApp publishStepDelayMs={publishStepDelayMs} />
+    </I18nProvider>
   );
 }

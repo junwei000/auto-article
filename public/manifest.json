@@ -1,15 +1,16 @@
 {
   "manifest_version": 3,
-  "name": "Auto Article",
+  "default_locale": "en",
+  "name": "__MSG_extName__",
   "version": "0.1.0",
-  "description": "SEO 多平台文章 Markdown 编辑与一键发布工作台（支持 Dev.to、Medium、Substack）",
-  "permissions": ["storage", "tabs"],
+  "description": "__MSG_extDescription__",
+  "permissions": ["storage"],
   "background": {
     "service_worker": "background.js",
     "type": "module"
   },
   "action": {
-    "default_title": "Auto Article — 打开 SEO 发布台",
+    "default_title": "__MSG_actionTitle__",
     "default_icon": {
       "16": "icons/icon-16.png",
       "32": "icons/icon-32.png",

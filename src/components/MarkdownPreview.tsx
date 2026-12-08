@@ -1,6 +1,7 @@
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { PLATFORM_CONFIGS } from '../data/platforms';
+import { useI18n } from '../i18n/context';
 import type { PlatformArticleMap, PlatformId } from '../types/article';
 import { PlatformIcon } from './PlatformBadge';
 
@@ -10,6 +11,7 @@ interface MarkdownPreviewProps {
 }
 
 export function MarkdownPreview({ platform, articles }: MarkdownPreviewProps) {
+  const { t } = useI18n();
   const config = PLATFORM_CONFIGS[platform];
   const article = articles[platform];
   const subtitle =
@@ -33,21 +35,23 @@ export function MarkdownPreview({ platform, articles }: MarkdownPreviewProps) {
         <div className="mb-4 flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
           <div className="flex items-center gap-2">
             <PlatformIcon platform={platform} size="sm" />
-            <span className="text-xs font-medium text-slate-500">{config.name} 实时排版预览</span>
+            <span className="text-xs font-medium text-slate-500">
+              {t('preview.header', { platform: config.name })}
+            </span>
           </div>
           {platform === 'devto' && articles.devto.series.trim() && (
             <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-600">
-              系列：{articles.devto.series.trim()}
+              {t('preview.seriesBadge', { series: articles.devto.series.trim() })}
             </span>
           )}
         </div>
 
         {!hasContent ? (
           <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-[#FAFBFD] px-6 py-16 text-center">
-            <p className="text-sm font-medium text-slate-500">右侧将实时渲染 {config.name} 排版效果</p>
-            <p className="mt-1.5 text-xs text-slate-400">
-              在左侧输入标题与 Markdown 正文，或点击顶部「填入示例」快速预览
+            <p className="text-sm font-medium text-slate-500">
+              {t('preview.emptyTitle', { platform: config.name })}
             </p>
+            <p className="mt-1.5 text-xs text-slate-400">{t('preview.emptyHint')}</p>
           </div>
         ) : (
           <article>
@@ -56,7 +60,9 @@ export function MarkdownPreview({ platform, articles }: MarkdownPreviewProps) {
                 {article.title}
               </h1>
             ) : (
-              <p className="text-lg font-medium text-slate-300 italic">（尚未输入文章标题）</p>
+              <p className="text-lg font-medium text-slate-300 italic">
+                {t('preview.noTitlePlaceholder')}
+              </p>
             )}
 
             {subtitle.trim() && (
@@ -98,7 +104,7 @@ export function MarkdownPreview({ platform, articles }: MarkdownPreviewProps) {
                   </ReactMarkdown>
                 </div>
               ) : (
-                <p className="text-sm text-slate-400 italic">尚未输入 Markdown 正文...</p>
+                <p className="text-sm text-slate-400 italic">{t('preview.noBodyPlaceholder')}</p>
               )}
             </div>
           </article>

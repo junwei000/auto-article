@@ -1,0 +1,69 @@
+name: CI
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    name: Lint, Typecheck, Test & Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run ESLint
+        run: npm run lint
+
+      - name: Run TypeScript type check
+        run: npx tsc --noEmit
+
+      - name: Run unit and component tests
+        run: npm run test
+
+      - name: Build Chrome MV3 extension bundle
+        run: npm run build
+
+      - name: Verify Chrome MV3 manifest and _locales artifacts
+        run: |
+          test -f dist/manifest.json
+          test -f dist/index.html
+          test -f dist/background.js
+          for locale in en zh_CN ru ja ko; do
+            test -f "dist/_locales/${locale}/messages.json"
+          done
+          node -e '
+            const fs = require("fs");
+            const manifest = JSON.parse(fs.readFileSync("dist/manifest.json", "utf8"));
+            if (manifest.manifest_version !== 3 || manifest.default_locale !== "en") {
+              throw new Error("Invalid manifest_version or default_locale");
+            }
+            if (JSON.stringify(manifest.permissions) !== JSON.stringify(["storage"])) {
+              throw new Error("Unexpected manifest permissions: " + JSON.stringify(manifest.permissions));
+            }
+            const msgKeys = ["extName", "extDescription", "actionTitle"];
+            for (const locale of ["en", "zh_CN", "ru", "ja", "ko"]) {
+              const catalog = JSON.parse(fs.readFileSync(`dist/_locales/${locale}/messages.json`, "utf8"));
+              for (const key of msgKeys) {
+                if (!catalog[key] || !catalog[key].message) {
+                  throw new Error(`Missing ${key} in dist/_locales/${locale}/messages.json`);
+                }
+              }
+            }
+            console.log("Verified dist/manifest.json and all 5 _locales catalogs.");
+          '

@@ -1,3 +1,4 @@
+import { translate, type Locale } from '../i18n';
 import { PLATFORM_CONFIGS, PLATFORM_ORDER } from '../data/platforms';
 import type {
   AnyPlatformArticle,
@@ -28,35 +29,36 @@ export function getPlatformReadiness(article: AnyPlatformArticle): ReadinessStat
   return 'missing_body';
 }
 
-export function getReadinessLabel(status: ReadinessStatus): string {
+export function getReadinessLabel(status: ReadinessStatus, locale: Locale = 'en'): string {
   switch (status) {
     case 'ready':
-      return '已就绪';
+      return translate(locale, 'readiness.ready');
     case 'missing_title':
-      return '缺少标题';
+      return translate(locale, 'readiness.missing_title');
     case 'missing_body':
-      return '缺少正文';
+      return translate(locale, 'readiness.missing_body');
     case 'empty':
-      return '待输入';
+      return translate(locale, 'readiness.empty');
     case 'disabled':
-      return '已停用';
+      return translate(locale, 'readiness.disabled');
   }
 }
 
-export function getHeaderStatusLabel(status: ReadinessStatus): string {
+export function getHeaderStatusLabel(status: ReadinessStatus, locale: Locale = 'en'): string {
   switch (status) {
     case 'ready':
-      return '已就绪';
+      return translate(locale, 'header.status.ready');
     case 'disabled':
-      return '未启用';
+      return translate(locale, 'header.status.disabled');
     default:
-      return '待完善';
+      return translate(locale, 'header.status.incomplete');
   }
 }
 
 export function getPlatformIssues(
   platformId: PlatformId,
   articles: PlatformArticleMap,
+  locale: Locale = 'en',
 ): ValidationIssue[] {
   const article = articles[platformId];
   if (!article.enabled) return [];
@@ -70,21 +72,21 @@ export function getPlatformIssues(
       platform: platformId,
       severity: 'error',
       code: 'empty',
-      message: `${config.name} 尚未输入标题和正文`,
+      message: translate(locale, 'validation.empty', { platform: config.name }),
     });
   } else if (readiness === 'missing_title') {
     issues.push({
       platform: platformId,
       severity: 'error',
       code: 'missing_title',
-      message: `${config.name} 缺少文章标题`,
+      message: translate(locale, 'validation.missing_title', { platform: config.name }),
     });
   } else if (readiness === 'missing_body') {
     issues.push({
       platform: platformId,
       severity: 'error',
       code: 'missing_body',
-      message: `${config.name} 缺少 Markdown 正文`,
+      message: translate(locale, 'validation.missing_body', { platform: config.name }),
     });
   }
 
@@ -93,7 +95,11 @@ export function getPlatformIssues(
       platform: platformId,
       severity: 'warning',
       code: 'tag_limit',
-      message: `${config.name} 标签超出上限（${article.tags.length}/${config.maxTags}）`,
+      message: translate(locale, 'validation.tag_limit', {
+        platform: config.name,
+        count: article.tags.length,
+        max: config.maxTags,
+      }),
     });
   }
 
@@ -104,7 +110,7 @@ export function getPlatformIssues(
         platform: 'devto',
         severity: 'warning',
         code: 'invalid_canonical_url',
-        message: 'Dev.to Canonical URL 需以 http:// 或 https:// 开头',
+        message: translate(locale, 'validation.invalid_canonical_url', { platform: config.name }),
       });
     }
     if (!isValidHttpUrl(devto.coverImageUrl)) {
@@ -112,7 +118,7 @@ export function getPlatformIssues(
         platform: 'devto',
         severity: 'warning',
         code: 'invalid_cover_url',
-        message: 'Dev.to 封面图链接需以 http:// 或 https:// 开头',
+        message: translate(locale, 'validation.invalid_cover_url', { platform: config.name }),
       });
     }
   }
@@ -124,7 +130,7 @@ export function getPlatformIssues(
         platform: 'medium',
         severity: 'warning',
         code: 'invalid_canonical_url',
-        message: 'Medium Canonical URL 需以 http:// 或 https:// 开头',
+        message: translate(locale, 'validation.invalid_canonical_url', { platform: config.name }),
       });
     }
   }
@@ -139,7 +145,10 @@ export interface PreflightSummary {
   issues: ValidationIssue[];
 }
 
-export function getPreflightSummary(articles: PlatformArticleMap): PreflightSummary {
+export function getPreflightSummary(
+  articles: PlatformArticleMap,
+  locale: Locale = 'en',
+): PreflightSummary {
   let enabledCount = 0;
   const readyPlatforms: PlatformId[] = [];
   const issues: ValidationIssue[] = [];
@@ -152,7 +161,7 @@ export function getPreflightSummary(articles: PlatformArticleMap): PreflightSumm
     if (getPlatformReadiness(article) === 'ready') {
       readyPlatforms.push(id);
     }
-    issues.push(...getPlatformIssues(id, articles));
+    issues.push(...getPlatformIssues(id, articles, locale));
   }
 
   return {

@@ -1,25 +1,35 @@
 const WORKSPACE_PATH = 'index.html';
 
-async function openOrFocusWorkspace(): Promise<void> {
+export async function openOrFocusWorkspace(): Promise<void> {
   const workspaceUrl = chrome.runtime.getURL(WORKSPACE_PATH);
-  const existingTabs = await chrome.tabs.query({});
-  const matchedTab = existingTabs.find(
-    (tab) =>
-      typeof tab.url === 'string' &&
-      (tab.url === workspaceUrl || tab.url.startsWith(`${workspaceUrl}#`) || tab.url.startsWith(`${workspaceUrl}?`)),
-  );
 
-  if (matchedTab && typeof matchedTab.id === 'number') {
-    await chrome.tabs.update(matchedTab.id, { active: true });
-    if (typeof matchedTab.windowId === 'number') {
-      await chrome.windows.update(matchedTab.windowId, { focused: true });
+  if (typeof chrome.runtime.getContexts === 'function') {
+    try {
+      const contexts = await chrome.runtime.getContexts({
+        contextTypes: ['TAB' as chrome.runtime.ContextType],
+        documentUrls: [workspaceUrl],
+      });
+      const matched = contexts.find(
+        (ctx) => typeof ctx.tabId === 'number' && ctx.tabId >= 0,
+      );
+
+      if (matched && typeof matched.tabId === 'number') {
+        await chrome.tabs.update(matched.tabId, { active: true });
+        if (typeof matched.windowId === 'number' && matched.windowId >= 0) {
+          await chrome.windows.update(matched.windowId, { focused: true });
+        }
+        return;
+      }
+    } catch {
+      // Fall through to opening a new tab if getContexts fails
     }
-    return;
   }
 
   await chrome.tabs.create({ url: workspaceUrl });
 }
 
-chrome.action.onClicked.addListener(() => {
-  void openOrFocusWorkspace();
-});
+if (typeof chrome !== 'undefined' && chrome.action?.onClicked) {
+  chrome.action.onClicked.addListener(() => {
+    void openOrFocusWorkspace();
+  });
+}

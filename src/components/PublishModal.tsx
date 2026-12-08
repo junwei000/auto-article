@@ -11,6 +11,8 @@ import {
   X,
 } from 'lucide-react';
 import { formatPublishModeLabel, PLATFORM_CONFIGS, PLATFORM_ORDER } from '../data/platforms';
+import type { TranslationKey } from '../i18n';
+import { useI18n } from '../i18n/context';
 import { getTextMetrics } from '../lib/markdown';
 import {
   getPlatformIssues,
@@ -34,13 +36,13 @@ interface PublishModalProps {
 
 type SimulationPhase = 'idle' | 'running' | 'done';
 
-const STEP_LABELS: Record<PublishStepState, string> = {
-  idle: '待开始',
-  queued: '等待执行',
-  validating: '校验 Markdown 与 SEO 参数',
-  filling: '模拟填入标题与正文',
-  completed: '模拟发布完成（UI 演示）',
-  skipped: '已跳过',
+const STEP_LABEL_KEYS: Record<PublishStepState, TranslationKey> = {
+  idle: 'publishModal.step.idle',
+  queued: 'publishModal.step.queued',
+  validating: 'publishModal.step.validating',
+  filling: 'publishModal.step.filling',
+  completed: 'publishModal.step.completed',
+  skipped: 'publishModal.step.skipped',
 };
 
 function getInitialStepMap(articles: PlatformArticleMap): Record<PlatformId, PublishStepState> {
@@ -58,6 +60,7 @@ export function PublishModal({
   onClose,
   onJumpToPlatform,
 }: PublishModalProps) {
+  const { locale, t } = useI18n();
   const [phase, setPhase] = useState<SimulationPhase>('idle');
   const [steps, setSteps] = useState<Record<PlatformId, PublishStepState>>(() =>
     getInitialStepMap(articles),
@@ -160,16 +163,16 @@ export function PublishModal({
         <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
           <div>
             <h2 id="publish-modal-title" className="text-base font-semibold text-slate-900">
-              一键发布确认（多平台队列）
+              {t('publishModal.title')}
             </h2>
             <p className="mt-0.5 text-xs text-slate-500">
-              共 {readyPlatforms.length} 个已就绪平台将参与本次演示队列
+              {t('publishModal.subtitle', { count: readyPlatforms.length })}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="关闭弹窗"
+            aria-label={t('publishModal.closeAria')}
             className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
           >
             <X className="h-4 w-4" />
@@ -181,10 +184,7 @@ export function PublishModal({
           {/* Explicit UI-only notice */}
           <div className="flex items-start gap-2.5 rounded-xl border border-sky-200/80 bg-sky-50/70 px-3.5 py-3 text-xs leading-relaxed text-sky-900">
             <Info className="mt-0.5 h-4 w-4 shrink-0 text-sky-600" />
-            <p>
-              当前为 UI 预览阶段，暂未接入真实平台发布逻辑，确认后仅演示多平台发布状态流转，不会向{' '}
-              Dev.to / Medium / Substack 发送任何真实请求。
-            </p>
+            <p>{t('publishModal.uiOnlyNotice')}</p>
           </div>
 
           {/* Completion Summary */}
@@ -195,9 +195,7 @@ export function PublishModal({
             >
               <div className="flex items-center gap-2 font-medium">
                 <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-                <span>
-                  UI 演示已完成：共模拟执行 {completedCount} 个平台（未向任何外部平台发送请求）
-                </span>
+                <span>{t('publishModal.doneSummary', { count: completedCount })}</span>
               </div>
               <span className="shrink-0 rounded-full bg-white/80 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
                 {completedCount}/{readyPlatforms.length}
@@ -212,14 +210,14 @@ export function PublishModal({
               const article = articles[id];
               const readiness = getPlatformReadiness(article);
               const metrics = getTextMetrics(article.body);
-              const warnings = getPlatformIssues(id, articles).filter(
+              const warnings = getPlatformIssues(id, articles, locale).filter(
                 (i) => i.severity === 'warning',
               );
               const stepState = steps[id];
               const isReady = readiness === 'ready';
               const isDisabled = readiness === 'disabled';
 
-              const publishModeLabel = formatPublishModeLabel(article.publishMode);
+              const publishModeLabel = formatPublishModeLabel(article.publishMode, locale);
               const hasCanonical =
                 (id === 'devto' && articles.devto.canonicalUrl.trim().length > 0) ||
                 (id === 'medium' && articles.medium.canonicalUrl.trim().length > 0);
@@ -250,7 +248,7 @@ export function PublishModal({
                           </span>
                           {isDisabled ? (
                             <span className="rounded-full bg-slate-200/80 px-2 py-0.5 text-[11px] font-medium text-slate-500">
-                              已停用（跳过）
+                              {t('publishModal.disabledSkipped')}
                             </span>
                           ) : isReady ? (
                             <>
@@ -258,25 +256,27 @@ export function PublishModal({
                                 {publishModeLabel}
                               </span>
                               <span className="text-[11px] tabular-nums text-slate-500">
-                                {metrics.words} 词
+                                {t('publishModal.wordsCount', { count: metrics.words })}
                               </span>
                               <span className="text-[11px] text-slate-400">
-                                {article.tags.length} 个标签
+                                {t('publishModal.tagsCount', { count: article.tags.length })}
                               </span>
                               {hasCanonical && (
                                 <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700">
-                                  已设 Canonical URL
+                                  {t('publishModal.canonicalSetBadge')}
                                 </span>
                               )}
                               {id === 'substack' && (
                                 <span className="rounded-full bg-orange-50 px-2 py-0.5 text-[10px] font-medium text-orange-700">
-                                  {articles.substack.sendEmail ? '含邮件推送' : '仅网页'}
+                                  {articles.substack.sendEmail
+                                    ? t('publishModal.emailIncludedBadge')
+                                    : t('publishModal.webOnlyBadge')}
                                 </span>
                               )}
                             </>
                           ) : (
                             <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800">
-                              {getReadinessLabel(readiness)}
+                              {getReadinessLabel(readiness, locale)}
                             </span>
                           )}
                         </div>
@@ -287,7 +287,7 @@ export function PublishModal({
                               article.title.trim() ? 'text-slate-700' : 'text-slate-400 italic'
                             }`}
                           >
-                            {article.title.trim() || '尚未输入标题'}
+                            {article.title.trim() || t('sidebar.untitled')}
                           </p>
                         )}
 
@@ -316,9 +316,9 @@ export function PublishModal({
                             onClose();
                             onJumpToPlatform(id);
                           }}
-                          className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-white px-2.5 py-1 text-xs font-medium text-amber-800 transition-colors hover:bg-amber-50"
+                          className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-amber-300 bg-white px-2.5 py-1 text-xs font-medium text-amber-800 transition-colors hover:bg-amber-50"
                         >
-                          <span>去补充</span>
+                          <span>{t('publishModal.fixNow')}</span>
                           <ArrowRight className="h-3 w-3" />
                         </button>
                       )}
@@ -328,19 +328,21 @@ export function PublishModal({
                           {stepState === 'queued' && (
                             <>
                               <Clock className="h-3.5 w-3.5 text-slate-400" />
-                              <span className="text-slate-500">{STEP_LABELS[stepState]}</span>
+                              <span className="text-slate-500">{t(STEP_LABEL_KEYS[stepState])}</span>
                             </>
                           )}
                           {(stepState === 'validating' || stepState === 'filling') && (
                             <>
                               <Loader2 className="h-3.5 w-3.5 animate-spin text-slate-700" />
-                              <span className="text-slate-800">{STEP_LABELS[stepState]}</span>
+                              <span className="text-slate-800">{t(STEP_LABEL_KEYS[stepState])}</span>
                             </>
                           )}
                           {stepState === 'completed' && (
                             <>
                               <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                              <span className="text-emerald-700">{STEP_LABELS[stepState]}</span>
+                              <span className="text-emerald-700">
+                                {t(STEP_LABEL_KEYS[stepState])}
+                              </span>
                             </>
                           )}
                         </div>
@@ -353,9 +355,9 @@ export function PublishModal({
                     <div className="mt-3 grid grid-cols-3 gap-1.5 border-t border-slate-100 pt-2.5">
                       {(
                         [
-                          { key: 'validating', label: '1. 校验 Markdown 与 SEO 参数' },
-                          { key: 'filling', label: '2. 模拟填入标题与正文' },
-                          { key: 'completed', label: '3. 模拟发布完成' },
+                          { key: 'validating', label: t('publishModal.progressStep1') },
+                          { key: 'filling', label: t('publishModal.progressStep2') },
+                          { key: 'completed', label: t('publishModal.progressStep3') },
                         ] as const
                       ).map((step, index) => {
                         const order =
@@ -393,15 +395,18 @@ export function PublishModal({
         </div>
 
         {/* Modal Footer */}
-        <div className="flex items-center justify-between gap-3 border-t border-slate-200 bg-[#FAFBFD] px-6 py-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-[#FAFBFD] px-6 py-3.5">
           <div className="text-xs text-slate-500">
             {readyPlatforms.length === 0
-              ? '请至少完善一个已启用平台的标题与正文'
+              ? t('publishModal.footerNoReady')
               : phase === 'running'
-                ? `正在演示发布流程（${completedCount}/${readyPlatforms.length}）...`
+                ? t('publishModal.footerRunning', {
+                    completed: completedCount,
+                    total: readyPlatforms.length,
+                  })
                 : phase === 'done'
-                  ? '演示队列已全部完成'
-                  : `已准备就绪，可演示发布 ${readyPlatforms.length} 个平台`}
+                  ? t('publishModal.footerDone')
+                  : t('publishModal.footerReady', { count: readyPlatforms.length })}
           </div>
 
           <div className="flex items-center gap-2">
@@ -409,19 +414,19 @@ export function PublishModal({
               <button
                 type="button"
                 onClick={resetSimulation}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50"
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
-                <span>重置演示</span>
+                <span>{t('publishModal.resetDemo')}</span>
               </button>
             )}
 
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50"
+              className="whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50"
             >
-              关闭
+              {t('publishModal.close')}
             </button>
 
             {phase !== 'done' && (
@@ -429,17 +434,17 @@ export function PublishModal({
                 type="button"
                 disabled={readyPlatforms.length === 0 || phase === 'running'}
                 onClick={startSimulation}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F172A] px-4 py-1.5 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-45"
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#0F172A] px-4 py-1.5 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-45"
               >
                 {phase === 'running' ? (
                   <>
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    <span>演示执行中...</span>
+                    <span>{t('publishModal.runningCta')}</span>
                   </>
                 ) : (
                   <>
                     <Send className="h-3.5 w-3.5" />
-                    <span>开始一键发布（UI 演示）</span>
+                    <span>{t('publishModal.startSimulation')}</span>
                   </>
                 )}
               </button>

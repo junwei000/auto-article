@@ -1,5 +1,6 @@
 import { useState, type KeyboardEvent } from 'react';
 import { X } from 'lucide-react';
+import { useI18n } from '../i18n/context';
 
 interface TagInputProps {
   tags: string[];
@@ -8,12 +9,8 @@ interface TagInputProps {
   onChange: (nextTags: string[]) => void;
 }
 
-export function TagInput({
-  tags,
-  maxTags,
-  placeholder = '输入标签后按回车或逗号添加',
-  onChange,
-}: TagInputProps) {
+export function TagInput({ tags, maxTags, placeholder, onChange }: TagInputProps) {
+  const { t } = useI18n();
   const [draft, setDraft] = useState('');
 
   const addTagsFromRaw = (raw: string) => {
@@ -23,7 +20,7 @@ export function TagInput({
       .filter(Boolean);
     if (incoming.length === 0) return;
 
-    const existingLower = new Set(tags.map((t) => t.toLowerCase()));
+    const existingLower = new Set(tags.map((tag) => tag.toLowerCase()));
     const merged = [...tags];
     for (const tag of incoming) {
       if (!existingLower.has(tag.toLowerCase())) {
@@ -54,22 +51,25 @@ export function TagInput({
   };
 
   const removeTag = (target: string) => {
-    onChange(tags.filter((t) => t !== target));
+    onChange(tags.filter((tag) => tag !== target));
   };
 
   const isOverLimit = maxTags !== null && tags.length > maxTags;
+  const resolvedPlaceholder = placeholder ?? t('settings.tagsDefaultPlaceholder');
 
   return (
     <div>
       <div className="mb-1.5 flex items-center justify-between">
-        <span className="text-xs font-medium text-slate-600">标签（Tags）</span>
+        <span className="text-xs font-medium text-slate-600">{t('settings.tagsLabel')}</span>
         <span
           className={`text-[11px] font-medium tabular-nums ${
             isOverLimit ? 'text-amber-600' : 'text-slate-400'
           }`}
         >
-          {maxTags !== null ? `${tags.length}/${maxTags}` : `${tags.length} 个`}
-          {isOverLimit ? ' · 超出平台上限' : ''}
+          {maxTags !== null
+            ? `${tags.length}/${maxTags}`
+            : t('settings.tagsCountUnlimited', { count: tags.length })}
+          {isOverLimit ? ` · ${t('settings.tagsOverLimit')}` : ''}
         </span>
       </div>
       <div
@@ -86,7 +86,7 @@ export function TagInput({
             <button
               type="button"
               onClick={() => removeTag(tag)}
-              aria-label={`移除标签 ${tag}`}
+              aria-label={t('settings.tagsRemoveAria', { tag })}
               className="rounded-xs p-0.5 text-slate-400 transition-colors hover:bg-slate-200/70 hover:text-slate-700"
             >
               <X className="h-3 w-3" />
@@ -101,8 +101,8 @@ export function TagInput({
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={handleKeyDown}
           onBlur={handleBlur}
-          placeholder={tags.length === 0 ? placeholder : '继续添加...'}
-          aria-label="添加标签"
+          placeholder={tags.length === 0 ? resolvedPlaceholder : t('settings.tagsAddMorePlaceholder')}
+          aria-label={t('settings.tagsAddAria')}
           className="min-w-[140px] flex-1 bg-transparent py-0.5 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none"
         />
       </div>

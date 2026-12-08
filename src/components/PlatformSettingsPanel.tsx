@@ -1,5 +1,6 @@
-import { ChevronDown, ChevronUp, SlidersHorizontal, AlertTriangle } from 'lucide-react';
+import { AlertTriangle, ChevronDown, ChevronUp, SlidersHorizontal } from 'lucide-react';
 import { formatPublishModeLabel, PLATFORM_CONFIGS } from '../data/platforms';
+import { useI18n } from '../i18n/context';
 import { isValidHttpUrl } from '../lib/validation';
 import type {
   DevtoArticle,
@@ -29,6 +30,7 @@ export function PlatformSettingsPanel({
   onUpdateMedium,
   onUpdateSubstack,
 }: PlatformSettingsPanelProps) {
+  const { locale, t } = useI18n();
   const config = PLATFORM_CONFIGS[platform];
   const article = articles[platform];
 
@@ -37,10 +39,12 @@ export function PlatformSettingsPanel({
 
   if (platform === 'devto') {
     const devto = articles.devto;
-    summaryItems.push(formatPublishModeLabel(devto.publishMode));
-    summaryItems.push(`${devto.tags.length} 个标签`);
-    if (devto.canonicalUrl.trim()) summaryItems.push('已设 Canonical URL');
-    if (devto.series.trim()) summaryItems.push(`系列：${devto.series.trim()}`);
+    summaryItems.push(formatPublishModeLabel(devto.publishMode, locale));
+    summaryItems.push(t('settings.summaryTags', { count: devto.tags.length }));
+    if (devto.canonicalUrl.trim()) summaryItems.push(t('settings.summaryCanonicalSet'));
+    if (devto.series.trim()) {
+      summaryItems.push(t('settings.summarySeries', { series: devto.series.trim() }));
+    }
     if (
       devto.tags.length > 4 ||
       !isValidHttpUrl(devto.canonicalUrl) ||
@@ -50,24 +54,32 @@ export function PlatformSettingsPanel({
     }
   } else if (platform === 'medium') {
     const medium = articles.medium;
-    summaryItems.push(formatPublishModeLabel(medium.publishMode));
-    summaryItems.push(`${medium.tags.length} 个标签`);
-    if (medium.subtitle.trim()) summaryItems.push('已设副标题');
-    if (medium.canonicalUrl.trim()) summaryItems.push('已设 Canonical URL');
+    summaryItems.push(formatPublishModeLabel(medium.publishMode, locale));
+    summaryItems.push(t('settings.summaryTags', { count: medium.tags.length }));
+    if (medium.subtitle.trim()) summaryItems.push(t('settings.summarySubtitleSet'));
+    if (medium.canonicalUrl.trim()) summaryItems.push(t('settings.summaryCanonicalSet'));
     if (medium.tags.length > 5 || !isValidHttpUrl(medium.canonicalUrl)) {
       hasWarning = true;
     }
   } else {
     const substack = articles.substack;
-    summaryItems.push(formatPublishModeLabel(substack.publishMode));
-    summaryItems.push(substack.audience === 'everyone' ? '全部读者' : '仅付费订阅');
-    summaryItems.push(substack.sendEmail ? '同步发邮件' : '仅网页发布');
-    if (substack.tags.length > 0) summaryItems.push(`${substack.tags.length} 个标签`);
+    summaryItems.push(formatPublishModeLabel(substack.publishMode, locale));
+    summaryItems.push(
+      substack.audience === 'everyone'
+        ? t('settings.summaryAudienceEveryone')
+        : t('settings.summaryAudiencePaid'),
+    );
+    summaryItems.push(
+      substack.sendEmail ? t('settings.summarySendEmail') : t('settings.summaryWebOnly'),
+    );
+    if (substack.tags.length > 0) {
+      summaryItems.push(t('settings.summaryTags', { count: substack.tags.length }));
+    }
   }
 
   return (
     <section
-      aria-label={`${config.name} SEO 与发布参数`}
+      aria-label={t('settings.sectionAria', { platform: config.name })}
       className="border-b border-[#E5E7EB] bg-[#FAFBFD]"
     >
       <button
@@ -78,18 +90,20 @@ export function PlatformSettingsPanel({
       >
         <div className="flex min-w-0 items-center gap-2">
           <SlidersHorizontal className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-          <span className="text-xs font-semibold text-slate-700">SEO 与发布参数</span>
+          <span className="shrink-0 text-xs font-semibold text-slate-700">
+            {t('settings.heading')}
+          </span>
           <span className="text-slate-300">|</span>
           <span className="truncate text-xs text-slate-500">{summaryItems.join(' · ')}</span>
           {hasWarning && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-700 ring-1 ring-amber-200/80">
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-700 ring-1 ring-amber-200/80">
               <AlertTriangle className="h-3 w-3" />
-              需检查
+              {t('settings.needsCheck')}
             </span>
           )}
         </div>
-        <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-slate-500">
-          <span>{expanded ? '收起' : '展开配置'}</span>
+        <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-medium text-slate-500">
+          <span>{expanded ? t('settings.collapse') : t('settings.expand')}</span>
           {expanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
         </span>
       </button>
@@ -102,7 +116,7 @@ export function PlatformSettingsPanel({
                 <TagInput
                   tags={articles.devto.tags}
                   maxTags={4}
-                  placeholder="例如 typescript, seo, webdev（最多 4 个）"
+                  placeholder={t('settings.devtoTagsPlaceholder')}
                   onChange={(tags) => onUpdateDevto({ tags })}
                 />
               </div>
@@ -112,14 +126,14 @@ export function PlatformSettingsPanel({
                   htmlFor="devto-canonical-url"
                   className="mb-1.5 block text-xs font-medium text-slate-600"
                 >
-                  Canonical URL（原文规范链接）
+                  {t('settings.canonicalUrlLabel')}
                 </label>
                 <input
                   id="devto-canonical-url"
                   type="url"
                   value={articles.devto.canonicalUrl}
                   onChange={(e) => onUpdateDevto({ canonicalUrl: e.target.value })}
-                  placeholder="https://yourdomain.com/blog/post-slug"
+                  placeholder={t('settings.canonicalUrlPlaceholder')}
                   className={`w-full rounded-lg border bg-white px-3 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:border-slate-400 focus:outline-none ${
                     !isValidHttpUrl(articles.devto.canonicalUrl)
                       ? 'border-amber-400 bg-amber-50/30'
@@ -127,9 +141,7 @@ export function PlatformSettingsPanel({
                   }`}
                 />
                 {!isValidHttpUrl(articles.devto.canonicalUrl) && (
-                  <p className="mt-1 text-[11px] text-amber-700">
-                    请输入以 http:// 或 https:// 开头的有效链接
-                  </p>
+                  <p className="mt-1 text-[11px] text-amber-700">{t('settings.invalidUrlError')}</p>
                 )}
               </div>
 
@@ -138,14 +150,14 @@ export function PlatformSettingsPanel({
                   htmlFor="devto-cover-url"
                   className="mb-1.5 block text-xs font-medium text-slate-600"
                 >
-                  封面图 URL（Cover Image）
+                  {t('settings.coverImageLabel')}
                 </label>
                 <input
                   id="devto-cover-url"
                   type="url"
                   value={articles.devto.coverImageUrl}
                   onChange={(e) => onUpdateDevto({ coverImageUrl: e.target.value })}
-                  placeholder="https://yourdomain.com/images/cover.png"
+                  placeholder={t('settings.coverImagePlaceholder')}
                   className={`w-full rounded-lg border bg-white px-3 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:border-slate-400 focus:outline-none ${
                     !isValidHttpUrl(articles.devto.coverImageUrl)
                       ? 'border-amber-400 bg-amber-50/30'
@@ -154,7 +166,7 @@ export function PlatformSettingsPanel({
                 />
                 {!isValidHttpUrl(articles.devto.coverImageUrl) && (
                   <p className="mt-1 text-[11px] text-amber-700">
-                    请输入以 http:// 或 https:// 开头的有效图片链接
+                    {t('settings.invalidCoverUrlError')}
                   </p>
                 )}
               </div>
@@ -164,20 +176,22 @@ export function PlatformSettingsPanel({
                   htmlFor="devto-series"
                   className="mb-1.5 block text-xs font-medium text-slate-600"
                 >
-                  所属系列（Series）
+                  {t('settings.seriesLabel')}
                 </label>
                 <input
                   id="devto-series"
                   type="text"
                   value={articles.devto.series}
                   onChange={(e) => onUpdateDevto({ series: e.target.value })}
-                  placeholder="例如 Developer SEO Architecture"
+                  placeholder={t('settings.seriesPlaceholder')}
                   className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:border-slate-400 focus:outline-none"
                 />
               </div>
 
               <div>
-                <span className="mb-1.5 block text-xs font-medium text-slate-600">发布状态</span>
+                <span className="mb-1.5 block text-xs font-medium text-slate-600">
+                  {t('settings.publishStatusLabel')}
+                </span>
                 <div className="inline-flex rounded-lg border border-slate-200 bg-[#F7F8FA] p-0.5">
                   {(['draft', 'publish'] as const).map((mode) => (
                     <button
@@ -190,7 +204,7 @@ export function PlatformSettingsPanel({
                           : 'text-slate-500 hover:text-slate-800'
                       }`}
                     >
-                      {formatPublishModeLabel(mode)}
+                      {formatPublishModeLabel(mode, locale)}
                     </button>
                   ))}
                 </div>
@@ -205,14 +219,14 @@ export function PlatformSettingsPanel({
                   htmlFor="medium-subtitle"
                   className="mb-1.5 block text-xs font-medium text-slate-600"
                 >
-                  副标题（Subtitle）
+                  {t('settings.mediumSubtitleLabel')}
                 </label>
                 <input
                   id="medium-subtitle"
                   type="text"
                   value={articles.medium.subtitle}
                   onChange={(e) => onUpdateMedium({ subtitle: e.target.value })}
-                  placeholder="补充文章核心看点，提升 Medium 列表卡片点击率..."
+                  placeholder={t('settings.mediumSubtitlePlaceholder')}
                   className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:border-slate-400 focus:outline-none"
                 />
               </div>
@@ -221,7 +235,7 @@ export function PlatformSettingsPanel({
                 <TagInput
                   tags={articles.medium.tags}
                   maxTags={5}
-                  placeholder="输入 Medium 话题标签（最多 5 个）"
+                  placeholder={t('settings.mediumTagsPlaceholder')}
                   onChange={(tags) => onUpdateMedium({ tags })}
                 />
               </div>
@@ -231,14 +245,14 @@ export function PlatformSettingsPanel({
                   htmlFor="medium-canonical-url"
                   className="mb-1.5 block text-xs font-medium text-slate-600"
                 >
-                  Canonical URL（原文规范链接）
+                  {t('settings.canonicalUrlLabel')}
                 </label>
                 <input
                   id="medium-canonical-url"
                   type="url"
                   value={articles.medium.canonicalUrl}
                   onChange={(e) => onUpdateMedium({ canonicalUrl: e.target.value })}
-                  placeholder="https://yourdomain.com/blog/post-slug"
+                  placeholder={t('settings.canonicalUrlPlaceholder')}
                   className={`w-full rounded-lg border bg-white px-3 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:border-slate-400 focus:outline-none ${
                     !isValidHttpUrl(articles.medium.canonicalUrl)
                       ? 'border-amber-400 bg-amber-50/30'
@@ -246,14 +260,14 @@ export function PlatformSettingsPanel({
                   }`}
                 />
                 {!isValidHttpUrl(articles.medium.canonicalUrl) && (
-                  <p className="mt-1 text-[11px] text-amber-700">
-                    请输入以 http:// 或 https:// 开头的有效链接
-                  </p>
+                  <p className="mt-1 text-[11px] text-amber-700">{t('settings.invalidUrlError')}</p>
                 )}
               </div>
 
               <div>
-                <span className="mb-1.5 block text-xs font-medium text-slate-600">发布状态</span>
+                <span className="mb-1.5 block text-xs font-medium text-slate-600">
+                  {t('settings.publishStatusLabel')}
+                </span>
                 <div className="inline-flex rounded-lg border border-slate-200 bg-[#F7F8FA] p-0.5">
                   {(['draft', 'publish', 'unlisted'] as const).map((mode) => (
                     <button
@@ -266,7 +280,7 @@ export function PlatformSettingsPanel({
                           : 'text-slate-500 hover:text-slate-800'
                       }`}
                     >
-                      {formatPublishModeLabel(mode)}
+                      {formatPublishModeLabel(mode, locale)}
                     </button>
                   ))}
                 </div>
@@ -281,14 +295,14 @@ export function PlatformSettingsPanel({
                   htmlFor="substack-subtitle"
                   className="mb-1.5 block text-xs font-medium text-slate-600"
                 >
-                  副标题（Subtitle / 邮件摘要）
+                  {t('settings.substackSubtitleLabel')}
                 </label>
                 <input
                   id="substack-subtitle"
                   type="text"
                   value={articles.substack.subtitle}
                   onChange={(e) => onUpdateSubstack({ subtitle: e.target.value })}
-                  placeholder="将显示在专栏正文上方与订阅邮件预览中..."
+                  placeholder={t('settings.substackSubtitlePlaceholder')}
                   className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:border-slate-400 focus:outline-none"
                 />
               </div>
@@ -297,19 +311,21 @@ export function PlatformSettingsPanel({
                 <TagInput
                   tags={articles.substack.tags}
                   maxTags={null}
-                  placeholder="输入专栏标签后按回车或逗号添加"
+                  placeholder={t('settings.substackTagsPlaceholder')}
                   onChange={(tags) => onUpdateSubstack({ tags })}
                 />
               </div>
 
               <div className="flex flex-wrap items-center gap-6">
                 <div>
-                  <span className="mb-1.5 block text-xs font-medium text-slate-600">可见受众</span>
+                  <span className="mb-1.5 block text-xs font-medium text-slate-600">
+                    {t('settings.audienceLabel')}
+                  </span>
                   <div className="inline-flex rounded-lg border border-slate-200 bg-[#F7F8FA] p-0.5">
                     {(
                       [
-                        ['everyone', '全部读者'],
-                        ['paid', '仅付费订阅'],
+                        ['everyone', t('settings.audienceEveryone')],
+                        ['paid', t('settings.audiencePaid')],
                       ] as const
                     ).map(([value, label]) => (
                       <button
@@ -329,7 +345,9 @@ export function PlatformSettingsPanel({
                 </div>
 
                 <div>
-                  <span className="mb-1.5 block text-xs font-medium text-slate-600">发布状态</span>
+                  <span className="mb-1.5 block text-xs font-medium text-slate-600">
+                    {t('settings.publishStatusLabel')}
+                  </span>
                   <div className="inline-flex rounded-lg border border-slate-200 bg-[#F7F8FA] p-0.5">
                     {(['draft', 'publish'] as const).map((mode) => (
                       <button
@@ -342,7 +360,7 @@ export function PlatformSettingsPanel({
                             : 'text-slate-500 hover:text-slate-800'
                         }`}
                       >
-                        {formatPublishModeLabel(mode)}
+                        {formatPublishModeLabel(mode, locale)}
                       </button>
                     ))}
                   </div>
@@ -359,16 +377,14 @@ export function PlatformSettingsPanel({
                     onChange={(e) => onUpdateSubstack({ sendEmail: e.target.checked })}
                     className="h-3.5 w-3.5 rounded-xs border-slate-300 accent-[#0F172A]"
                   />
-                  <span>发布时向订阅者发送邮件通讯（Send as email）</span>
+                  <span>{t('settings.sendEmailLabel')}</span>
                 </label>
               </div>
             </div>
           )}
 
           {!article.enabled && (
-            <p className="mt-3 text-[11px] text-slate-400">
-              当前平台已停用，配置仍会自动保留；重新开启开关即可参与一键发布。
-            </p>
+            <p className="mt-3 text-[11px] text-slate-400">{t('settings.disabledHint')}</p>
           )}
         </div>
       )}

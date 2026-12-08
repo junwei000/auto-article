@@ -1,5 +1,6 @@
 import { AlertCircle, AlertTriangle, CheckCircle2, ExternalLink } from 'lucide-react';
 import { PLATFORM_CONFIGS, PLATFORM_ORDER } from '../data/platforms';
+import { useI18n } from '../i18n/context';
 import { getTextMetrics } from '../lib/markdown';
 import {
   getPlatformReadiness,
@@ -38,18 +39,20 @@ export function PlatformSidebar({
   onSelectPlatform,
   onTogglePlatform,
 }: PlatformSidebarProps) {
+  const { locale, t } = useI18n();
+
   return (
     <aside
-      aria-label="发布平台列表"
+      aria-label={t('sidebar.ariaLabel')}
       className="flex w-full shrink-0 flex-col justify-between gap-4 border-b border-[#E5E7EB] bg-[#F7F8FA] p-4 lg:w-[272px] lg:border-r lg:border-b-0"
     >
       {/* Top: Platform Cards */}
       <div>
         <div className="mb-2.5 flex items-center justify-between px-0.5">
           <h2 className="text-xs font-semibold tracking-wide text-slate-500">
-            发布平台 ({PLATFORM_ORDER.length})
+            {t('sidebar.platformsHeading', { count: PLATFORM_ORDER.length })}
           </h2>
-          <span className="text-[11px] text-slate-400">独立维护</span>
+          <span className="text-[11px] text-slate-400">{t('sidebar.independentHint')}</span>
         </div>
 
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 lg:grid-cols-1">
@@ -100,14 +103,16 @@ export function PlatformSidebar({
                           target="_blank"
                           rel="noreferrer"
                           onClick={(e) => e.stopPropagation()}
-                          title={`打开 ${config.name}`}
-                          aria-label={`访问 ${config.name} 官网`}
+                          title={t('sidebar.openPlatformTitle', { platform: config.name })}
+                          aria-label={t('sidebar.visitPlatformAria', { platform: config.name })}
                           className="rounded-xs p-0.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
                         >
                           <ExternalLink className="h-3 w-3" />
                         </a>
                       </div>
-                      <p className="text-[11px] text-slate-400">{config.shortLabel}</p>
+                      <p className="truncate text-[11px] text-slate-400">
+                        {t(config.shortLabelKey)}
+                      </p>
                     </div>
                   </div>
 
@@ -116,7 +121,11 @@ export function PlatformSidebar({
                     type="button"
                     role="switch"
                     aria-checked={article.enabled}
-                    aria-label={`${article.enabled ? '停用' : '启用'} ${config.name}`}
+                    aria-label={
+                      article.enabled
+                        ? t('sidebar.disablePlatformAria', { platform: config.name })
+                        : t('sidebar.enablePlatformAria', { platform: config.name })
+                    }
                     onClick={(e) => {
                       e.stopPropagation();
                       onTogglePlatform(id, !article.enabled);
@@ -139,20 +148,25 @@ export function PlatformSidebar({
                     article.title.trim() ? 'font-medium text-slate-700' : 'text-slate-400 italic'
                   }`}
                 >
-                  {article.title.trim() || '尚未输入标题'}
+                  {article.title.trim() || t('sidebar.untitled')}
                 </p>
 
                 {/* Metrics & readiness badge */}
                 <div className="mt-2.5 flex items-center justify-between gap-2">
-                  <span className="text-[11px] tabular-nums text-slate-400">
-                    {metrics.words > 0 ? `${metrics.words} 词 · ${metrics.characters} 字符` : '0 词'}
+                  <span className="truncate text-[11px] tabular-nums text-slate-400">
+                    {metrics.words > 0
+                      ? t('sidebar.metricsFull', {
+                          words: metrics.words,
+                          chars: metrics.characters,
+                        })
+                      : t('sidebar.metricsEmpty')}
                   </span>
                   <span
-                    className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium ${getBadgeStyle(
+                    className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-medium ${getBadgeStyle(
                       readiness,
                     )}`}
                   >
-                    {getReadinessLabel(readiness)}
+                    {getReadinessLabel(readiness, locale)}
                   </span>
                 </div>
               </div>
@@ -163,29 +177,35 @@ export function PlatformSidebar({
 
       {/* Bottom: Pre-flight Checklist */}
       <section
-        aria-label="发布前检查"
+        aria-label={t('sidebar.preflightHeading')}
         className="rounded-xl border border-[#E5E7EB] bg-white p-3.5"
       >
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-xs font-semibold text-slate-800">发布前检查</h3>
-          <span className="text-[11px] font-medium tabular-nums text-slate-500">
-            {preflight.readyCount}/{preflight.enabledCount} 就绪
+          <h3 className="text-xs font-semibold text-slate-800">{t('sidebar.preflightHeading')}</h3>
+          <span className="shrink-0 text-[11px] font-medium tabular-nums text-slate-500">
+            {t('sidebar.preflightRatio', {
+              ready: preflight.readyCount,
+              enabled: preflight.enabledCount,
+            })}
           </span>
         </div>
 
         <p className="mt-1 text-[11px] text-slate-500">
-          已启用 {preflight.enabledCount}/{PLATFORM_ORDER.length} 个平台，{preflight.readyCount}{' '}
-          个已就绪
+          {t('sidebar.preflightSummary', {
+            enabled: preflight.enabledCount,
+            total: PLATFORM_ORDER.length,
+            ready: preflight.readyCount,
+          })}
         </p>
 
         {preflight.enabledCount === 0 ? (
           <p className="mt-2.5 rounded-lg bg-slate-50 px-2.5 py-2 text-[11px] text-slate-500">
-            当前未启用任何平台，请至少开启一个平台开关。
+            {t('sidebar.preflightNoEnabled')}
           </p>
         ) : preflight.issues.length === 0 ? (
           <div className="mt-2.5 flex items-center gap-1.5 rounded-lg bg-emerald-50/70 px-2.5 py-2 text-[11px] font-medium text-emerald-700">
             <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-            <span>已启用平台均满足发布要求</span>
+            <span>{t('sidebar.preflightAllReady')}</span>
           </div>
         ) : (
           <ul className="mt-2.5 space-y-1.5">
