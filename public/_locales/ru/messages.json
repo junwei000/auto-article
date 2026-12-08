@@ -1,0 +1,14 @@
+{
+  "extName": {
+    "message": "Auto Article",
+    "description": "Название расширения в Chrome."
+  },
+  "extDescription": {
+    "message": "Мультиплатформенная SEO-студия Markdown для Dev.to, Medium и Substack с независимыми черновиками и проверкой перед публикацией.",
+    "description": "Краткое описание расширения."
+  },
+  "actionTitle": {
+    "message": "Auto Article — Открыть SEO-студию публикаций",
+    "description": "Подсказка при наведении на иконку расширения."
+  }
+}

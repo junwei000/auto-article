@@ -147,8 +147,8 @@ export interface TextMetrics {
 }
 
 /**
- * Computes word count (handling both CJK characters and Latin/numeric words),
- * character count (excluding pure whitespace-only inflation), and reading time.
+ * Computes word count across Latin, Cyrillic (Russian), Hangul (Korean),
+ * and CJK ideographs / Japanese Kana, plus character count and reading time.
  */
 export function getTextMetrics(markdown: string): TextMetrics {
   const trimmed = markdown.trim();
@@ -156,17 +156,22 @@ export function getTextMetrics(markdown: string): TextMetrics {
     return { words: 0, characters: 0, readingMinutes: 0 };
   }
 
-  const cjkMatches = trimmed.match(/[\u4E00-\u9FFF\u3400-\u4DBF\u3040-\u30FF\uAC00-\uD7AF]/g);
+  // Chinese ideographs and Japanese Kana are not space-delimited, so count each character
+  const cjkRegex = /[\u4E00-\u9FFF\u3400-\u4DBF\u3040-\u30FF\u31F0-\u31FF\uFF66-\uFF9F]/g;
+  const cjkMatches = trimmed.match(cjkRegex);
   const cjkCount = cjkMatches ? cjkMatches.length : 0;
 
-  const withoutCjk = trimmed.replace(/[\u4E00-\u9FFF\u3400-\u4DBF\u3040-\u30FF\uAC00-\uD7AF]/g, ' ');
-  const latinMatches = withoutCjk.match(/[A-Za-z0-9]+(?:['’-][A-Za-z0-9]+)*/g);
-  const latinCount = latinMatches ? latinMatches.length : 0;
+  // Space-delimited scripts: Latin (incl. accented), Cyrillic (Russian), Hangul (Korean), digits
+  const withoutCjk = trimmed.replace(cjkRegex, ' ');
+  const spacedWordMatches = withoutCjk.match(
+    /[\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Hangul}0-9]+(?:['’-][\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Hangul}0-9]+)*/gu,
+  );
+  const spacedWordCount = spacedWordMatches ? spacedWordMatches.length : 0;
 
-  const words = cjkCount + latinCount;
+  const words = cjkCount + spacedWordCount;
   const characters = trimmed.length;
-  // Blend ~220 wpm for English and ~320 chars/min for Chinese
-  const minutesFloat = latinCount / 220 + cjkCount / 320;
+  // Blend ~220 wpm for space-delimited languages (EN/RU/KO) and ~320 chars/min for CJK/Kana (ZH/JA)
+  const minutesFloat = spacedWordCount / 220 + cjkCount / 320;
   const readingMinutes = words > 0 ? Math.max(1, Math.ceil(minutesFloat)) : 0;
 
   return {
@@ -233,25 +238,50 @@ function prefixLine(
   return { nextValue, nextSelectionStart, nextSelectionEnd };
 }
 
+export interface MarkdownFormatPlaceholders {
+  h2: string;
+  h3: string;
+  bold: string;
+  italic: string;
+  inlineCode: string;
+  linkText: string;
+  codeBlock: string;
+  quote: string;
+  bulletList: string;
+}
+
+const DEFAULT_FORMAT_PLACEHOLDERS: MarkdownFormatPlaceholders = {
+  h2: 'Section heading',
+  h3: 'Subsection heading',
+  bold: 'bold text',
+  italic: 'italic text',
+  inlineCode: 'code',
+  linkText: 'link text',
+  codeBlock: '// Enter code here',
+  quote: 'Quoted text',
+  bulletList: 'List item',
+};
+
 export function applyMarkdownFormat(
   text: string,
   start: number,
   end: number,
   action: MarkdownFormatAction,
+  placeholders: MarkdownFormatPlaceholders = DEFAULT_FORMAT_PLACEHOLDERS,
 ): FormatResult {
   switch (action) {
     case 'h2':
-      return prefixLine(text, start, end, '## ', '二级标题');
+      return prefixLine(text, start, end, '## ', placeholders.h2);
     case 'h3':
-      return prefixLine(text, start, end, '### ', '三级标题');
+      return prefixLine(text, start, end, '### ', placeholders.h3);
     case 'bold':
-      return wrapInline(text, start, end, '**', '**', '加粗文本');
+      return wrapInline(text, start, end, '**', '**', placeholders.bold);
     case 'italic':
-      return wrapInline(text, start, end, '*', '*', '斜体文本');
+      return wrapInline(text, start, end, '*', '*', placeholders.italic);
     case 'inlineCode':
-      return wrapInline(text, start, end, '`', '`', 'code');
+      return wrapInline(text, start, end, '`', '`', placeholders.inlineCode);
     case 'link': {
-      const selected = text.slice(start, end) || '链接文字';
+      const selected = text.slice(start, end) || placeholders.linkText;
       const before = text.slice(0, start);
       const after = text.slice(end);
       const urlPlaceholder = 'https://';
@@ -265,7 +295,7 @@ export function applyMarkdownFormat(
       };
     }
     case 'codeBlock': {
-      const selected = text.slice(start, end) || '// 输入代码';
+      const selected = text.slice(start, end) || placeholders.codeBlock;
       const before = text.slice(0, start);
       const after = text.slice(end);
       const lead = before.length > 0 && !before.endsWith('\n') ? '\n\n' : '';
@@ -280,9 +310,9 @@ export function applyMarkdownFormat(
       };
     }
     case 'quote':
-      return prefixLine(text, start, end, '> ', '引用内容');
+      return prefixLine(text, start, end, '> ', placeholders.quote);
     case 'bulletList':
-      return prefixLine(text, start, end, '- ', '列表项');
+      return prefixLine(text, start, end, '- ', placeholders.bulletList);
     case 'hr': {
       const before = text.slice(0, start);
       const after = text.slice(end);

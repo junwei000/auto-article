@@ -1,0 +1,14 @@
+{
+  "extName": {
+    "message": "Auto Article",
+    "description": "Chrome拡張機能の名前"
+  },
+  "extDescription": {
+    "message": "Dev.to・Medium・Substack向けのマルチプラットフォームSEO Markdown編集・公開前チェックワークスペース。",
+    "description": "Chrome拡張機能の説明"
+  },
+  "actionTitle": {
+    "message": "Auto Article — SEO配信スタジオを開く",
+    "description": "ツールバーアイコンのツールチップ"
+  }
+}

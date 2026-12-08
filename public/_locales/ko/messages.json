@@ -1,0 +1,14 @@
+{
+  "extName": {
+    "message": "Auto Article",
+    "description": "Chrome 확장 프로그램 이름"
+  },
+  "extDescription": {
+    "message": "Dev.to, Medium, Substack을 위한 멀티 플랫폼 SEO 마크다운 편집 및 발행 전 점검 워크스페이스.",
+    "description": "Chrome 확장 프로그램 설명"
+  },
+  "actionTitle": {
+    "message": "Auto Article — SEO 발행 스튜디오 열기",
+    "description": "브라우저 툴바 아이콘 툴팁"
+  }
+}

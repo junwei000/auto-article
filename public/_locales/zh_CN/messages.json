@@ -1,0 +1,14 @@
+{
+  "extName": {
+    "message": "Auto Article",
+    "description": "Chrome 扩展名称"
+  },
+  "extDescription": {
+    "message": "面向 Dev.to、Medium 与 Substack 的多平台 SEO Markdown 编辑与发布工作台，支持独立草稿与发布前校验。",
+    "description": "Chrome 扩展简介"
+  },
+  "actionTitle": {
+    "message": "Auto Article — 打开 SEO 多平台发布台",
+    "description": "浏览器工具栏图标悬停提示"
+  }
+}

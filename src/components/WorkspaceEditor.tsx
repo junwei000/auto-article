@@ -10,6 +10,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { PLATFORM_CONFIGS, PLATFORM_ORDER } from '../data/platforms';
+import { useI18n } from '../i18n/context';
 import {
   applyMarkdownFormat,
   extractLeadingH1,
@@ -64,6 +65,7 @@ export function WorkspaceEditor({
   onCopyFromPlatform,
   onClearPlatform,
 }: WorkspaceEditorProps) {
+  const { t } = useI18n();
   const [settingsExpanded, setSettingsExpanded] = useState(false);
   const [copyMenuOpen, setCopyMenuOpen] = useState(false);
   const [importNotice, setImportNotice] = useState<string | null>(null);
@@ -108,7 +110,7 @@ export function WorkspaceEditor({
       const text = await file.text();
       const parsed = parseMarkdownFile(text);
       onImportMarkdown(activePlatform, parsed);
-      setImportNotice(`已导入 ${file.name}`);
+      setImportNotice(t('editor.importedNotice', { filename: file.name }));
     } finally {
       event.target.value = '';
     }
@@ -124,7 +126,17 @@ export function WorkspaceEditor({
     const textarea = textareaRef.current;
     const start = textarea ? textarea.selectionStart : article.body.length;
     const end = textarea ? textarea.selectionEnd : article.body.length;
-    const result = applyMarkdownFormat(article.body, start, end, action);
+    const result = applyMarkdownFormat(article.body, start, end, action, {
+      h2: t('toolbar.placeholder.h2'),
+      h3: t('toolbar.placeholder.h3'),
+      bold: t('toolbar.placeholder.bold'),
+      italic: t('toolbar.placeholder.italic'),
+      inlineCode: t('toolbar.placeholder.inlineCode'),
+      linkText: t('toolbar.placeholder.linkText'),
+      codeBlock: t('toolbar.placeholder.codeBlock'),
+      quote: t('toolbar.placeholder.quote'),
+      bulletList: t('toolbar.placeholder.bulletList'),
+    });
     onUpdateBody(activePlatform, result.nextValue);
 
     requestAnimationFrame(() => {
@@ -196,10 +208,10 @@ export function WorkspaceEditor({
                   onChange={(e) => onTogglePlatform(activePlatform, e.target.checked)}
                   className="h-3.5 w-3.5 rounded-xs border-slate-300 accent-[#0F172A]"
                 />
-                <span>参与本次一键发布</span>
+                <span>{t('editor.includeInPublish')}</span>
               </label>
             </div>
-            <p className="mt-0.5 text-xs text-slate-400">{config.description}</p>
+            <p className="mt-0.5 text-xs text-slate-400">{t(config.descriptionKey)}</p>
           </div>
         </div>
 
@@ -219,15 +231,15 @@ export function WorkspaceEditor({
             accept=".md,.markdown,text/markdown,text/plain"
             onChange={handleFileChange}
             className="hidden"
-            aria-label="选择 Markdown 文件导入"
+            aria-label={t('editor.importFileAria')}
           />
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-50"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-50"
           >
             <FileUp className="h-3.5 w-3.5 text-slate-500" />
-            <span>导入 .md</span>
+            <span>{t('editor.importMd')}</span>
           </button>
 
           {/* Copy from another platform */}
@@ -238,19 +250,19 @@ export function WorkspaceEditor({
               onClick={() => setCopyMenuOpen((prev) => !prev)}
               aria-haspopup="menu"
               aria-expanded={copyMenuOpen}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45"
             >
               <Copy className="h-3.5 w-3.5 text-slate-500" />
-              <span>从其他平台复制</span>
+              <span>{t('editor.copyFromOther')}</span>
             </button>
 
             {copyMenuOpen && copyableSources.length > 0 && (
               <div
                 role="menu"
-                className="absolute right-0 z-20 mt-1.5 w-56 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg"
+                className="absolute right-0 z-20 mt-1.5 w-60 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg"
               >
                 <p className="px-2.5 py-1 text-[11px] font-medium text-slate-400">
-                  复制标题与正文到 {config.name}
+                  {t('editor.copyMenuHeading', { platform: config.name })}
                 </p>
                 {copyableSources.map((sourceId) => {
                   const sourceConfig = PLATFORM_CONFIGS[sourceId];
@@ -263,7 +275,7 @@ export function WorkspaceEditor({
                       onClick={() => {
                         onCopyFromPlatform(sourceId, activePlatform);
                         setCopyMenuOpen(false);
-                        setImportNotice(`已从 ${sourceConfig.name} 复制正文与标题`);
+                        setImportNotice(t('editor.copiedNotice', { platform: sourceConfig.name }));
                       }}
                       className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition-colors hover:bg-slate-50"
                     >
@@ -271,7 +283,7 @@ export function WorkspaceEditor({
                       <div className="min-w-0 flex-1">
                         <div className="font-medium text-slate-800">{sourceConfig.name}</div>
                         <div className="truncate text-[11px] text-slate-400">
-                          {sourceArticle.title.trim() || '无标题正文'}
+                          {sourceArticle.title.trim() || t('editor.untitledDraft')}
                         </div>
                       </div>
                     </button>
@@ -286,23 +298,23 @@ export function WorkspaceEditor({
             type="button"
             disabled={!hasPlatformContent}
             onClick={() => onClearPlatform(activePlatform)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-45"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-45"
           >
             <Trash2 className="h-3.5 w-3.5" />
-            <span>清空当前</span>
+            <span>{t('editor.clearCurrent')}</span>
           </button>
 
           {/* View mode switch */}
           <div
             role="group"
-            aria-label="视图模式切换"
-            className="inline-flex rounded-lg border border-slate-200 bg-[#F7F8FA] p-0.5"
+            aria-label={t('editor.viewModeAria')}
+            className="inline-flex shrink-0 rounded-lg border border-slate-200 bg-[#F7F8FA] p-0.5"
           >
             {(
               [
-                { mode: 'edit', label: '编辑', icon: <PenLine className="h-3.5 w-3.5" /> },
-                { mode: 'split', label: '分屏', icon: <Columns2 className="h-3.5 w-3.5" /> },
-                { mode: 'preview', label: '预览', icon: <Eye className="h-3.5 w-3.5" /> },
+                { mode: 'edit', label: t('editor.viewEdit'), icon: <PenLine className="h-3.5 w-3.5" /> },
+                { mode: 'split', label: t('editor.viewSplit'), icon: <Columns2 className="h-3.5 w-3.5" /> },
+                { mode: 'preview', label: t('editor.viewPreview'), icon: <Eye className="h-3.5 w-3.5" /> },
               ] as const
             ).map((item) => (
               <button
@@ -310,7 +322,7 @@ export function WorkspaceEditor({
                 type="button"
                 aria-pressed={viewMode === item.mode}
                 onClick={() => onChangeViewMode(item.mode)}
-                className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
                   viewMode === item.mode
                     ? 'bg-white text-slate-900 shadow-2xs'
                     : 'text-slate-500 hover:text-slate-800'
@@ -326,12 +338,12 @@ export function WorkspaceEditor({
 
       {/* Title Input */}
       <div className="border-b border-[#E5E7EB] bg-white px-5 py-4">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <label
             htmlFor="article-title-input"
             className="text-[11px] font-semibold tracking-wide text-slate-400 uppercase"
           >
-            {config.name} 文章标题
+            {t('editor.titleLabel', { platform: config.name })}
           </label>
           <div className="flex items-center gap-2.5">
             {leadingH1 && (
@@ -341,11 +353,11 @@ export function WorkspaceEditor({
                 className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-100"
               >
                 <Sparkles className="h-3 w-3 text-slate-500" />
-                <span>从正文 # 标题提取</span>
+                <span>{t('editor.extractH1')}</span>
               </button>
             )}
             <span className={`text-[11px] tabular-nums ${seoLengthHintColor}`}>
-              {titleLength} 字符 · 建议 50–65 字符
+              {t('editor.titleLengthHint', { count: titleLength })}
             </span>
           </div>
         </div>
@@ -354,7 +366,7 @@ export function WorkspaceEditor({
           type="text"
           value={article.title}
           onChange={(e) => onUpdateTitle(activePlatform, e.target.value)}
-          placeholder={config.titlePlaceholder}
+          placeholder={t(config.titlePlaceholderKey)}
           className="mt-1.5 w-full bg-transparent text-xl font-bold tracking-tight text-slate-950 placeholder:font-normal placeholder:text-slate-300 focus:outline-none sm:text-[22px]"
         />
       </div>
@@ -394,11 +406,11 @@ export function WorkspaceEditor({
                 ref={textareaRef}
                 id="article-body-editor"
                 name="articleBody"
-                aria-label={`${config.name} Markdown 正文`}
+                aria-label={t('editor.bodyAria', { platform: config.name })}
                 value={article.body}
                 onChange={(e) => onUpdateBody(activePlatform, e.target.value)}
                 onKeyDown={handleEditorKeyDown}
-                placeholder={config.editorPlaceholder}
+                placeholder={t(config.editorPlaceholderKey)}
                 spellCheck={false}
                 className="min-h-[440px] w-full flex-1 resize-none bg-transparent px-5 py-5 font-mono text-[13.5px] leading-[1.75] text-slate-800 placeholder:font-sans placeholder:text-slate-400 focus:outline-none lg:min-h-0"
               />

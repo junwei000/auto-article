@@ -3,6 +3,27 @@
   "private": true,
   "version": "0.1.0",
   "description": "Chrome MV3 extension for multi-platform SEO Markdown editing and one-click publishing across Dev.to, Medium, and Substack.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/junwei000/auto-article.git"
+  },
+  "homepage": "https://github.com/junwei000/auto-article#readme",
+  "bugs": {
+    "url": "https://github.com/junwei000/auto-article/issues"
+  },
+  "keywords": [
+    "chrome-extension",
+    "manifest-v3",
+    "markdown",
+    "seo",
+    "devto",
+    "medium",
+    "substack",
+    "i18n",
+    "react",
+    "typescript"
+  ],
   "type": "module",
   "scripts": {
     "dev": "vite",

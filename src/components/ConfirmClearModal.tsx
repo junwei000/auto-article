@@ -1,4 +1,5 @@
 import { AlertTriangle } from 'lucide-react';
+import { useI18n } from '../i18n/context';
 
 interface ConfirmClearModalProps {
   open: boolean;
@@ -7,6 +8,8 @@ interface ConfirmClearModalProps {
 }
 
 export function ConfirmClearModal({ open, onCancel, onConfirm }: ConfirmClearModalProps) {
+  const { t } = useI18n();
+
   if (!open) return null;
 
   return (
@@ -26,11 +29,10 @@ export function ConfirmClearModal({ open, onCancel, onConfirm }: ConfirmClearMod
           </span>
           <div>
             <h2 id="clear-all-title" className="text-sm font-semibold text-slate-900">
-              确认清空全部平台草稿？
+              {t('clearModal.title')}
             </h2>
             <p className="mt-1 text-xs leading-relaxed text-slate-500">
-              此操作将清空 Dev.to、Medium 与 Substack 当前工作台中的所有标题、正文与 SEO
-              参数，且无法撤销。
+              {t('clearModal.description')}
             </p>
           </div>
         </div>
@@ -41,14 +43,14 @@ export function ConfirmClearModal({ open, onCancel, onConfirm }: ConfirmClearMod
             onClick={onCancel}
             className="rounded-lg border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50"
           >
-            取消
+            {t('clearModal.cancel')}
           </button>
           <button
             type="button"
             onClick={onConfirm}
             className="rounded-lg bg-rose-600 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-rose-700"
           >
-            确认清空全部
+            {t('clearModal.confirm')}
           </button>
         </div>
       </div>

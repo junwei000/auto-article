@@ -85,6 +85,24 @@ describe('getTextMetrics', () => {
     expect(metrics.readingMinutes).toBe(1);
   });
 
+  it('counts Russian Cyrillic words accurately', () => {
+    const metrics = getTextMetrics('Привет, мир! Это SEO-статья 2026 года.');
+    expect(metrics.words).toBe(6); // Привет, мир, Это, SEO-статья, 2026, года
+    expect(metrics.readingMinutes).toBe(1);
+  });
+
+  it('counts Japanese Kanji, Kana, and Latin words accurately', () => {
+    const metrics = getTextMetrics('TypeScriptでSEO記事を書く');
+    expect(metrics.words).toBe(8); // TypeScript (1) + で (1) + SEO (1) + 記事を書く (5)
+    expect(metrics.readingMinutes).toBe(1);
+  });
+
+  it('counts Korean Hangul space-delimited words accurately', () => {
+    const metrics = getTextMetrics('다중 플랫폼 SEO 마크다운 워크플로우 2026');
+    expect(metrics.words).toBe(6);
+    expect(metrics.readingMinutes).toBe(1);
+  });
+
   it('returns zeroes for empty input', () => {
     expect(getTextMetrics('   \n  ')).toEqual({
       words: 0,
@@ -102,8 +120,21 @@ describe('applyMarkdownFormat', () => {
     expect(res.nextSelectionEnd).toBe(13);
   });
 
-  it('inserts a code block cleanly', () => {
+  it('inserts a code block cleanly using default or localized placeholder', () => {
     const res = applyMarkdownFormat('Intro', 5, 5, 'codeBlock');
-    expect(res.nextValue).toContain('```ts\n// 输入代码\n```');
+    expect(res.nextValue).toContain('```ts\n// Enter code here\n```');
+
+    const localized = applyMarkdownFormat('Intro', 5, 5, 'codeBlock', {
+      h2: 'Заголовок',
+      h3: 'Подзаголовок',
+      bold: 'жирный',
+      italic: 'курсив',
+      inlineCode: 'code',
+      linkText: 'ссылка',
+      codeBlock: '// Введите код',
+      quote: 'цитата',
+      bulletList: 'пункт',
+    });
+    expect(localized.nextValue).toContain('```ts\n// Введите код\n```');
   });
 });
