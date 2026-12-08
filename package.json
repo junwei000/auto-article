@@ -24,6 +24,9 @@
     "react",
     "typescript"
   ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
   "type": "module",
   "scripts": {
     "dev": "vite",

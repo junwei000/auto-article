@@ -12,7 +12,12 @@ import {
   type Locale,
   type TranslationKey,
 } from '../index';
-import { loadSavedLocale, LOCALE_STORAGE_KEY, saveLocale } from '../storage';
+import {
+  loadSavedLocale,
+  LOCALE_STORAGE_KEY,
+  readSyncLocalStorageLocale,
+  saveLocale,
+} from '../storage';
 
 function extractPlaceholders(template: string): string[] {
   const matches = template.match(/\{[a-zA-Z0-9_]+\}/g) ?? [];
@@ -158,25 +163,32 @@ describe('browser locale detection and persistence', () => {
     expect(detectBrowserLocale()).toBe('en');
   });
 
-  it('persists locale preference in localStorage and chrome.storage.local', async () => {
+  it('persists locale preference in localStorage and mirrors to localStorage when chrome.storage.local is active', async () => {
     await saveLocale('ko');
     expect(window.localStorage.getItem(LOCALE_STORAGE_KEY)).toBe('ko');
     expect(await loadSavedLocale()).toBe('ko');
 
     const memory: Record<string, unknown> = {};
+    const setMock = vi.fn(async (items: Record<string, unknown>) => {
+      Object.assign(memory, items);
+    });
     vi.stubGlobal('chrome', {
       storage: {
         local: {
           get: vi.fn(async (key: string) => ({ [key]: memory[key] })),
-          set: vi.fn(async (items: Record<string, unknown>) => {
-            Object.assign(memory, items);
-          }),
+          set: setMock,
         },
       },
     });
 
+    window.localStorage.clear();
     await saveLocale('ja');
+
+    expect(setMock).toHaveBeenCalledWith({ [LOCALE_STORAGE_KEY]: 'ja' });
     expect(await loadSavedLocale()).toBe('ja');
+    // Verify mirror write eliminates first-frame flash in extension pages
+    expect(window.localStorage.getItem(LOCALE_STORAGE_KEY)).toBe('ja');
+    expect(readSyncLocalStorageLocale()).toBe('ja');
   });
 });
 
@@ -198,7 +210,7 @@ describe('Chrome MV3 manifest and _locales consistency', () => {
 
     expect(manifest.manifest_version).toBe(3);
     expect(manifest.default_locale).toBe('en');
-    expect(manifest.permissions).toEqual(['storage', 'tabs']);
+    expect(manifest.permissions).toEqual(['storage']);
 
     const msgTokens = [...manifestRaw.matchAll(/__MSG_([a-zA-Z0-9_]+)__/g)].map((m) => m[1]);
     expect(msgTokens).toContain('extName');

@@ -41,19 +41,21 @@ export async function loadSavedLocale(): Promise<Locale | null> {
 }
 
 export async function saveLocale(locale: Locale): Promise<void> {
+  // Always mirror to localStorage so the extension page can synchronously read the
+  // user's saved locale on the very first frame without flashing the browser default.
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(LOCALE_STORAGE_KEY, locale);
+    } catch {
+      // Ignore storage quota errors in private browsing
+    }
+  }
+
   if (hasChromeLocalStorage()) {
     try {
       await chrome.storage.local.set({ [LOCALE_STORAGE_KEY]: locale });
     } catch {
       // Ignore storage write errors
     }
-    return;
-  }
-
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(LOCALE_STORAGE_KEY, locale);
-  } catch {
-    // Ignore storage quota errors in private browsing
   }
 }

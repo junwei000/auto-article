@@ -1,5 +1,8 @@
 name: CI
 
+permissions:
+  contents: read
+
 on:
   push:
     branches: [main]
@@ -49,6 +52,9 @@ jobs:
             const manifest = JSON.parse(fs.readFileSync("dist/manifest.json", "utf8"));
             if (manifest.manifest_version !== 3 || manifest.default_locale !== "en") {
               throw new Error("Invalid manifest_version or default_locale");
+            }
+            if (JSON.stringify(manifest.permissions) !== JSON.stringify(["storage"])) {
+              throw new Error("Unexpected manifest permissions: " + JSON.stringify(manifest.permissions));
             }
             const msgKeys = ["extName", "extDescription", "actionTitle"];
             for (const locale of ["en", "zh_CN", "ru", "ja", "ko"]) {

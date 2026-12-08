@@ -14,7 +14,7 @@ A Chrome Manifest V3 extension that lets you maintain independent Markdown draft
 
 </div>
 
-> **Current Scope (`v0.1.0` — UI Preview Phase):** Real platform publishing is **not** connected yet. Clicking **Publish All** runs a local UI simulation of the multi-platform publishing queue and sends **zero** network requests to Dev.to, Medium, or Substack. The extension requests only minimal `storage` and `tabs` permissions.
+> **Current Scope (`v0.1.0` — UI Preview Phase):** Real platform publishing is **not** connected yet. Clicking **Publish All** runs a local UI simulation of the multi-platform publishing queue and sends **zero** network requests to Dev.to, Medium, or Substack. The extension declares only the minimal `storage` permission (zero site access and zero browsing-history permissions).
 
 ![Auto Article Split Workspace](docs/screenshots/workspace-en.png)
 
@@ -24,7 +24,7 @@ A Chrome Manifest V3 extension that lets you maintain independent Markdown draft
 
 ### Prerequisites
 
-- **Node.js 18+** (Node.js 20 or 22 recommended) and **npm**
+- **Node.js 20+** (Node.js 22 recommended) and **npm**
 - Any Chromium-based browser (**Chrome**, **Edge**, **Brave**, or **Arc**)
 
 ### Option 1: Load as a Chrome Extension (Recommended)
@@ -91,7 +91,7 @@ Supported Frontmatter keys: `title`, `subtitle` (or `description`), `tags` (inli
 
 Switch between **Dev.to**, **Medium**, and **Substack** in the left sidebar or header pills. Every platform keeps completely isolated drafts and SEO fields.
 
-Three fast ways to populate an editor:
+Four fast ways to populate an editor:
 - **Paste Markdown directly**: Edit with the formatting toolbar, Tab indentation, live word/character/reading-time counters (Latin, Cyrillic, CJK & Hangul aware), and **Edit / Split / Preview** view modes.
 - **Import `.md` file**: Click **Import .md** to automatically populate title, subtitle, tags, Canonical URL, cover image, series, and body from YAML Frontmatter.
 - **One-click `# H1` extraction**: If your pasted Markdown starts with `# Your Headline` and the title box is empty, click **Extract from # H1** to move it cleanly into the title field.

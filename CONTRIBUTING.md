@@ -4,7 +4,7 @@ Thank you for your interest in contributing to **Auto Article**! We welcome bug 
 
 ## Prerequisites
 
-- **Node.js 18+** (Node.js 22 recommended; matches CI)
+- **Node.js 20+** (Node.js 22 recommended; matches CI)
 - **npm 9+**
 - A Chromium-based browser (Chrome, Edge, Brave, Arc) for testing the unpacked Manifest V3 extension
 
@@ -53,7 +53,7 @@ Auto Article supports 5 languages: English (`en`), Simplified Chinese (`zh`), Ru
 ## Security & Scope Notes
 
 - Never introduce raw HTML rendering in the Markdown preview (no `dangerouslySetInnerHTML`, no `rehype-raw`).
-- Keep Chrome extension permissions minimal (`storage` and `tabs` in `v0.1.0`).
+- Keep Chrome extension permissions minimal (`storage` only in `v0.1.0`, zero site or browsing-history permissions).
 - Never commit API keys, tokens, personal local paths, or sensitive data.
 
 ## Pull Request Process
