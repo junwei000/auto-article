@@ -1,0 +1,300 @@
+export interface ParsedFrontmatter {
+  title?: string;
+  subtitle?: string;
+  tags?: string[];
+  canonicalUrl?: string;
+  coverImageUrl?: string;
+  series?: string;
+}
+
+export interface ParsedMarkdownFile {
+  frontmatter: ParsedFrontmatter;
+  body: string;
+}
+
+function unquoteYamlString(raw: string): string {
+  const trimmed = raw.trim();
+  if (
+    (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+    (trimmed.startsWith("'") && trimmed.endsWith("'"))
+  ) {
+    return trimmed.slice(1, -1).trim();
+  }
+  return trimmed;
+}
+
+function parseInlineTags(value: string): string[] {
+  const trimmed = value.trim();
+  if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
+    return trimmed
+      .slice(1, -1)
+      .split(',')
+      .map((item) => unquoteYamlString(item))
+      .filter(Boolean);
+  }
+  if (!trimmed) return [];
+  return trimmed
+    .split(',')
+    .map((item) => unquoteYamlString(item))
+    .filter(Boolean);
+}
+
+/**
+ * Parses an optional leading YAML frontmatter block (`--- ... ---`) from a Markdown file.
+ * Supports `title`, `subtitle`, `tags` (inline array, comma-separated, or YAML list),
+ * `canonical_url` / `canonicalUrl`, `cover_image` / `coverImage` / `cover_image_url`, and `series`.
+ */
+export function parseMarkdownFile(raw: string): ParsedMarkdownFile {
+  const normalized = raw.replace(/\r\n/g, '\n');
+  const match = normalized.match(/^---\n([\s\S]*?)\n---(?:\n+|$)/);
+
+  if (!match) {
+    return {
+      frontmatter: {},
+      body: normalized.trimStart(),
+    };
+  }
+
+  const yamlBlock = match[1];
+  const body = normalized.slice(match[0].length).replace(/^\n+/, '');
+  const frontmatter: ParsedFrontmatter = {};
+  const lines = yamlBlock.split('\n');
+
+  let collectingTagsList = false;
+  const collectedTags: string[] = [];
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#')) {
+      continue;
+    }
+
+    if (collectingTagsList) {
+      const listMatch = line.match(/^\s*-\s+(.+)$/);
+      if (listMatch) {
+        const tag = unquoteYamlString(listMatch[1]);
+        if (tag) collectedTags.push(tag);
+        continue;
+      }
+      collectingTagsList = false;
+    }
+
+    const kvMatch = line.match(/^([A-Za-z0-9_-]+)\s*:\s*(.*)$/);
+    if (!kvMatch) continue;
+
+    const key = kvMatch[1].toLowerCase();
+    const rawValue = kvMatch[2].trim();
+
+    if (key === 'title') {
+      const val = unquoteYamlString(rawValue);
+      if (val) frontmatter.title = val;
+    } else if (key === 'subtitle' || key === 'description') {
+      const val = unquoteYamlString(rawValue);
+      if (val && !frontmatter.subtitle) frontmatter.subtitle = val;
+    } else if (key === 'tags') {
+      if (!rawValue) {
+        collectingTagsList = true;
+      } else {
+        const tags = parseInlineTags(rawValue);
+        if (tags.length > 0) frontmatter.tags = tags;
+      }
+    } else if (key === 'canonical_url' || key === 'canonicalurl') {
+      const val = unquoteYamlString(rawValue);
+      if (val) frontmatter.canonicalUrl = val;
+    } else if (key === 'cover_image' || key === 'coverimage' || key === 'cover_image_url') {
+      const val = unquoteYamlString(rawValue);
+      if (val) frontmatter.coverImageUrl = val;
+    } else if (key === 'series') {
+      const val = unquoteYamlString(rawValue);
+      if (val) frontmatter.series = val;
+    }
+  }
+
+  if (collectedTags.length > 0 && !frontmatter.tags) {
+    frontmatter.tags = collectedTags;
+  }
+
+  return { frontmatter, body };
+}
+
+export interface LeadingH1Result {
+  heading: string;
+  strippedBody: string;
+}
+
+/**
+ * Checks whether the first non-empty line of a Markdown body is an H1 (`# Heading`).
+ * Returns the extracted heading text and the remaining body with that heading removed.
+ */
+export function extractLeadingH1(body: string): LeadingH1Result | null {
+  const normalized = body.replace(/\r\n/g, '\n');
+  const match = normalized.match(/^\s*#\s+([^\n#][^\n]*?)\s*(?:\n+([\s\S]*))?$/);
+  if (!match) return null;
+
+  const heading = match[1].replace(/\s+#+\s*$/, '').trim();
+  if (!heading) return null;
+
+  return {
+    heading,
+    strippedBody: (match[2] ?? '').replace(/^\n+/, ''),
+  };
+}
+
+export interface TextMetrics {
+  words: number;
+  characters: number;
+  readingMinutes: number;
+}
+
+/**
+ * Computes word count (handling both CJK characters and Latin/numeric words),
+ * character count (excluding pure whitespace-only inflation), and reading time.
+ */
+export function getTextMetrics(markdown: string): TextMetrics {
+  const trimmed = markdown.trim();
+  if (!trimmed) {
+    return { words: 0, characters: 0, readingMinutes: 0 };
+  }
+
+  const cjkMatches = trimmed.match(/[\u4E00-\u9FFF\u3400-\u4DBF\u3040-\u30FF\uAC00-\uD7AF]/g);
+  const cjkCount = cjkMatches ? cjkMatches.length : 0;
+
+  const withoutCjk = trimmed.replace(/[\u4E00-\u9FFF\u3400-\u4DBF\u3040-\u30FF\uAC00-\uD7AF]/g, ' ');
+  const latinMatches = withoutCjk.match(/[A-Za-z0-9]+(?:['’-][A-Za-z0-9]+)*/g);
+  const latinCount = latinMatches ? latinMatches.length : 0;
+
+  const words = cjkCount + latinCount;
+  const characters = trimmed.length;
+  // Blend ~220 wpm for English and ~320 chars/min for Chinese
+  const minutesFloat = latinCount / 220 + cjkCount / 320;
+  const readingMinutes = words > 0 ? Math.max(1, Math.ceil(minutesFloat)) : 0;
+
+  return {
+    words,
+    characters,
+    readingMinutes,
+  };
+}
+
+export type MarkdownFormatAction =
+  | 'h2'
+  | 'h3'
+  | 'bold'
+  | 'italic'
+  | 'link'
+  | 'inlineCode'
+  | 'codeBlock'
+  | 'quote'
+  | 'bulletList'
+  | 'hr';
+
+export interface FormatResult {
+  nextValue: string;
+  nextSelectionStart: number;
+  nextSelectionEnd: number;
+}
+
+function wrapInline(
+  text: string,
+  start: number,
+  end: number,
+  prefix: string,
+  suffix: string,
+  placeholder: string,
+): FormatResult {
+  const selected = text.slice(start, end) || placeholder;
+  const before = text.slice(0, start);
+  const after = text.slice(end);
+  const nextValue = `${before}${prefix}${selected}${suffix}${after}`;
+  const nextSelectionStart = start + prefix.length;
+  const nextSelectionEnd = nextSelectionStart + selected.length;
+  return { nextValue, nextSelectionStart, nextSelectionEnd };
+}
+
+function prefixLine(
+  text: string,
+  start: number,
+  end: number,
+  prefix: string,
+  placeholder: string,
+): FormatResult {
+  const before = text.slice(0, start);
+  const selected = text.slice(start, end) || placeholder;
+  const after = text.slice(end);
+  const needsLeadingNewline = before.length > 0 && !before.endsWith('\n');
+  const lead = needsLeadingNewline ? '\n' : '';
+  const formattedLines = selected
+    .split('\n')
+    .map((line) => `${prefix}${line}`)
+    .join('\n');
+  const nextValue = `${before}${lead}${formattedLines}${after}`;
+  const nextSelectionStart = before.length + lead.length + prefix.length;
+  const nextSelectionEnd = before.length + lead.length + formattedLines.length;
+  return { nextValue, nextSelectionStart, nextSelectionEnd };
+}
+
+export function applyMarkdownFormat(
+  text: string,
+  start: number,
+  end: number,
+  action: MarkdownFormatAction,
+): FormatResult {
+  switch (action) {
+    case 'h2':
+      return prefixLine(text, start, end, '## ', '二级标题');
+    case 'h3':
+      return prefixLine(text, start, end, '### ', '三级标题');
+    case 'bold':
+      return wrapInline(text, start, end, '**', '**', '加粗文本');
+    case 'italic':
+      return wrapInline(text, start, end, '*', '*', '斜体文本');
+    case 'inlineCode':
+      return wrapInline(text, start, end, '`', '`', 'code');
+    case 'link': {
+      const selected = text.slice(start, end) || '链接文字';
+      const before = text.slice(0, start);
+      const after = text.slice(end);
+      const urlPlaceholder = 'https://';
+      const inserted = `[${selected}](${urlPlaceholder})`;
+      const nextValue = `${before}${inserted}${after}`;
+      const urlStart = before.length + selected.length + 3;
+      return {
+        nextValue,
+        nextSelectionStart: urlStart,
+        nextSelectionEnd: urlStart + urlPlaceholder.length,
+      };
+    }
+    case 'codeBlock': {
+      const selected = text.slice(start, end) || '// 输入代码';
+      const before = text.slice(0, start);
+      const after = text.slice(end);
+      const lead = before.length > 0 && !before.endsWith('\n') ? '\n\n' : '';
+      const trail = after.length > 0 && !after.startsWith('\n') ? '\n\n' : '';
+      const block = `\`\`\`ts\n${selected}\n\`\`\``;
+      const nextValue = `${before}${lead}${block}${trail}${after}`;
+      const codeStart = before.length + lead.length + 6;
+      return {
+        nextValue,
+        nextSelectionStart: codeStart,
+        nextSelectionEnd: codeStart + selected.length,
+      };
+    }
+    case 'quote':
+      return prefixLine(text, start, end, '> ', '引用内容');
+    case 'bulletList':
+      return prefixLine(text, start, end, '- ', '列表项');
+    case 'hr': {
+      const before = text.slice(0, start);
+      const after = text.slice(end);
+      const lead = before.length > 0 && !before.endsWith('\n\n') ? (before.endsWith('\n') ? '\n' : '\n\n') : '';
+      const trail = after.startsWith('\n') ? '\n' : '\n\n';
+      const nextValue = `${before}${lead}---${trail}${after}`;
+      const cursor = before.length + lead.length + 3 + trail.length;
+      return {
+        nextValue,
+        nextSelectionStart: cursor,
+        nextSelectionEnd: cursor,
+      };
+    }
+  }
+}
