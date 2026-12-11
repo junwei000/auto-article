@@ -2,9 +2,9 @@
 
 # Auto Article
 
-**Dev.to, Medium, Substack을 위한 멀티 플랫폼 SEO 마크다운 발행 스튜디오**
+**Dev.to, Medium, Substack, Ameba 블로그를 위한 멀티 플랫폼 SEO 마크다운 발행 스튜디오**
 
-하나의 깔끔한 브라우저 탭에서 플랫폼별 독립 마크다운 초안을 관리하고, 안전한 GFM 실시간 미리보기와 SEO 메타데이터 사전 점검, 일괄 발행 워크플로우를 실행하는 Chrome Manifest V3 확장 프로그램입니다.
+하나의 깔끔한 브라우저 탭에서 플랫폼별 독립 마크다운 초안을 관리하고, 안전한 GFM 실시간 미리보기와 SEO 사전 점검은 물론 **Ameba 블로그 Chrome MV3 실제 자동 입력·임시저장·발행**까지 실행하는 확장 프로그램입니다.
 
 [English](../README.md) | [简体中文](./README.zh-CN.md) | [Русский](./README.ru.md) | [日本語](./README.ja.md) | **한국어**
 
@@ -14,7 +14,7 @@
 
 </div>
 
-> **현재 버전 안내 (`v0.1.0` UI 프리뷰 단계):** 실제 플랫폼 발행 엔진은 **아직 연결되지 않았습니다**. **일괄 발행**을 실행해도 로컬에서 상태 전환 시뮬레이션만 진행되며 Dev.to, Medium, Substack으로 어떠한 외부 네트워크 요청도 보내지 않습니다. 확장 권한 역시 최소한의 `storage` 권한만 선언합니다(사이트 접근 및 방문 기록 권한 없음).
+> **현재 지원 범위:** **Ameba 블로그**는 로그인된 Chrome 세션을 활용한 **실제 자동 입력·임시저장·발행**을 지원합니다(안전한 Markdown → Ameba HTML 변환기 내장). **Dev.to, Medium, Substack**은 현재 로컬 UI 시뮬레이션으로 동작합니다(외부 요청 없음). 권한은 최소한으로 제한됩니다: `storage`, `scripting`, 그리고 `https://blog.ameba.jp/*`와 `https://www.ameba.jp/*`에 한정된 `host_permissions`(**광범위한 `tabs` 권한 미사용**).
 
 ![Auto Article 분할 워크스페이스](./screenshots/workspace-en.png)
 
@@ -79,41 +79,48 @@ series: Developer SEO Architecture
 각 커뮤니티의 독자 기대에 맞춰 글을 다듬으면 검색 성과와 클릭률이 모두 높아집니다...
 ```
 
-지원하는 Frontmatter 키: `title`, `subtitle`(또는 `description`), `tags`(인라인 배열, 쉼표 구분, YAML 목록), `canonical_url` / `canonicalUrl`, `cover_image` / `coverImage` / `cover_image_url`, `series`.
+지원하는 Frontmatter 키: `title`, `subtitle`(또는 `description`), `seo_title` / `seoTitle` / `search_title`(Ameba 검색 노출 제목), `tags` / `hashtags`(인라인 배열, 쉼표 구분, YAML 목록), `canonical_url` / `canonicalUrl`, `cover_image` / `coverImage` / `cover_image_url`, `series`.
 
 ### Step 2: 독립 발행 스튜디오 열기 및 즉시 체험
 
 1. 툴바에 고정한 **Auto Article** 아이콘을 클릭해 전체 화면 워크스페이스를 엽니다.
 2. 오른쪽 상단의 지구본 메뉴에서 5가지 UI 언어(**English**, **简体中文**, **Русский**, **日本語**, **한국어**)를 자유롭게 전환할 수 있습니다. 최초 실행 시 브라우저 언어를 자동 감지하며 선택 내용은 로컬에 저장됩니다.
-3. 처음 사용해 본다면 헤더의 **샘플 불러오기(Load Samples)** 를 눌러 현재 언어에 맞춘 3개 플랫폼 SEO 샘플 기사를 한 번에 채우고 전체 흐름을 빠르게 둘러보세요.
+3. 처음 사용해 본다면 헤더의 **샘플 불러오기(Load Samples)** 를 눌러 현재 언어에 맞춘 4개 플랫폼 SEO 샘플 기사를 한 번에 채우고 전체 흐름을 빠르게 둘러보세요.
 
 ### Step 3: 플랫폼별 원고 입력 및 SEO 메타데이터 설정
 
-왼쪽 사이드바나 상단 상태 필에서 **Dev.to**, **Medium**, **Substack**을 전환합니다. 모든 플랫폼의 초안과 설정은 서로 덮어쓰지 않고 완전히 분리 관리됩니다.
+왼쪽 사이드바나 상단 상태 필에서 **Dev.to**, **Medium**, **Substack**, **Ameba**를 전환합니다. 모든 플랫폼의 초안과 설정은 서로 덮어쓰지 않고 완전히 분리 관리됩니다.
 
 빠르게 글을 채우는 4가지 방법:
-- **마크다운 직접 붙여넣기 / 편집**: 서식 도구 모음, `Tab` 들여쓰기, 다국어(라틴·키릴·한중일) 단어/글자/읽기 시간 계산, **편집 / 분할 / 미리보기** 전환을 지원합니다.
-- **`.md` 파일 가져오기**: **.md 가져오기(Import .md)** 를 클릭하면 YAML Frontmatter에서 제목, 부제목, 태그, Canonical URL, 커버 이미지, 시리즈, 본문을 자동 입력합니다.
+- **마크다운 직접 붙여넣기 / 편집**: 서식 도구 모음, `Tab` 들여쓰기, 다국어(라틴·키릴·한중일) 단어/글자/읽기 시간 계산, **편집 / 분할 / 미리보기** 전환을 지원합니다. **Ameba**에서는 **Ameba HTML 복사** 버튼으로 안전한 HTML을 언제든 클립보드에 복사할 수 있습니다.
+- **`.md` 파일 가져오기**: **.md 가져오기(Import .md)** 를 클릭하면 YAML Frontmatter에서 제목, 부제목, 검색 노출 제목, 태그/해시태그, Canonical URL, 커버 이미지, 시리즈, 본문을 자동 입력합니다.
 - **`# H1` 제목 원클릭 추출**: 제목이 비어 있고 본문 첫 줄이 `# 제목`으로 시작하면 **본문 # H1에서 추출** 버튼으로 깔끔하게 제목 칸으로 분리할 수 있습니다.
 - **플랫폼 간 명시적 복사**: 기존 초안을 바탕으로 다른 플랫폼 버전을 작성할 때는 **다른 플랫폼에서 복사** 메뉴로 의도적으로만 복사할 수 있습니다.
 
 **SEO 및 발행 설정** 패널을 펼치면 플랫폼별 전용 옵션과 검증 규칙이 제공됩니다:
 
-| 플랫폼 | 사이트 | 전용 SEO 및 발행 설정 | 내장 사전 검증 규칙 |
-| --- | --- | --- | --- |
-| **Dev.to** | [dev.to](https://dev.to/) | 태그(최대 4개), Canonical URL, 커버 이미지 URL, 시리즈, 초안 / 즉시 발행 | 제목·본문 필수, 태그 수 `<= 4`, Canonical 및 커버 URL `http(s)://` 형식 검증 |
-| **Medium** | [medium.com](https://medium.com/) | 부제목, 토픽 태그(최대 5개), Canonical URL, 초안 / 즉시 발행 / 일부 공개 | 제목·본문 필수, 태그 수 `<= 5`, Canonical URL `http(s)://` 형식 검증 |
-| **Substack** | [substack.com](https://substack.com/) | 부제목 / 이메일 요약, 태그, 공개 대상(전체 독자 / 유료 구독자), 이메일 발송 토글, 초안 / 즉시 발행 | 제목·본문 필수 |
+| 플랫폼 | 사이트 | 전용 SEO 및 발행 설정 | 내장 사전 검증 규칙 | 실행 모드 |
+| --- | --- | --- | --- | --- |
+| **Dev.to** | [dev.to](https://dev.to/) | 태그(최대 4개), Canonical URL, 커버 이미지 URL, 시리즈, 초안 / 즉시 발행 | 제목·본문 필수, 태그 수 `<= 4`, Canonical 및 커버 URL `http(s)://` 형식 검증 | UI 시뮬레이션 |
+| **Medium** | [medium.com](https://medium.com/) | 부제목, 토픽 태그(최대 5개), Canonical URL, 초안 / 즉시 발행 / 일부 공개 | 제목·본문 필수, 태그 수 `<= 5`, Canonical URL `http(s)://` 형식 검증 | UI 시뮬레이션 |
+| **Substack** | [substack.com](https://substack.com/) | 부제목 / 이메일 요약, 태그, 공개 대상(전체 독자 / 유료 구독자), 이메일 발송 토글, 초안 / 즉시 발행 | 제목·본문 필수 | UI 시뮬레이션 |
+| **Ameba** | [ameba.jp](https://www.ameba.jp/home) | 검색 노출 제목(선택, 60자 이하 권장), 해시태그(최대 10개, `#` 자동 제거), 입력만 / 초안(임시저장) / 즉시 발행 | 제목·본문 필수, 해시태그 `<= 10`개 | **Chrome 확장 실제 실행** (`npm run dev`에서는 UI 데모) |
 
 ### Step 4: 발행 전 점검 및 일괄 발행 시작
 
 - 상단 **플랫폼 상태 필**(준비됨 / 작성 중 / 비활성)과 왼쪽 하단 **발행 전 점검** 체크리스트에서 누락된 제목·본문, 태그 한도 초과, 잘못된 URL을 즉시 확인하고 클릭 한 번으로 해당 플랫폼으로 이동해 수정할 수 있습니다.
 - 이번 발행에서 제외할 플랫폼은 토글 스위치만 끄면 초안을 유지한 채 건너뜁니다.
-- 준비가 끝나면 오른쪽 상단의 **일괄 발행 (N)** 을 클릭해 확인 모달에서 큐를 점검하고 시뮬레이션을 실행하세요.
+- 준비가 끝나면 오른쪽 상단의 **일괄 발행 (N)** 을 클릭해 확인 모달에서 큐를 점검하고 발행을 시작하세요.
 
 ![일괄 발행 확인 모달](./screenshots/publish-modal-en.png)
 
-> **안내:** `v0.1.0`에서는 **시뮬레이션 시작**을 눌러도 3단계 상태 흐름(*마크다운·SEO 검증 → 본문 입력 시뮬레이션 → 데모 완료*)만 로컬에서 시연되며 실제 외부 요청은 전송되지 않습니다.
+### Chrome 확장에서 Ameba 실제 자동 입력 테스트 방법
+
+1. Chrome에서 Ameba 계정(`https://www.ameba.jp/home`)에 미리 로그인합니다. Auto Article은 계정 정보를 저장하지 않으며 로그인이나 CAPTCHA를 우회하지 않습니다.
+2. `npm run build` 실행 후 `chrome://extensions`에서 `dist/` 폴더를 로드(또는 새로고침)하고 Auto Article 탭을 엽니다.
+3. **Ameba**를 선택해 마크다운을 입력(또는 **샘플 불러오기**)하고, **SEO 및 발행 설정**에서 검색 노출 제목·해시태그(최대 10개)·모드(첫 테스트는 **초안** 권장)를 선택합니다.
+4. **일괄 발행 (N)** 을 눌러 Ameba 항목의 초록색 **실제 실행 · Chrome 확장** 배지를 확인한 뒤 **발행 시작**을 클릭합니다.
+5. 확장 프로그램이 `https://blog.ameba.jp/ucs/entry/srventryinsertinput.do` 탭을 열어 제목, 안전한 HTML 본문, 검색 제목, 해시태그를 자동 입력하고 선택한 동작을 수행합니다. 미로그인 상태라면 안전하게 중단하고 `NOT_LOGGED_IN` 오류를 표시합니다.
 
 ---
 
@@ -140,7 +147,8 @@ series: Developer SEO Architecture
 모든 데이터는 **100% 브라우저 로컬**에만 저장됩니다. Chrome 확장 실행 시 `chrome.storage.local`을 사용하며, 로컬 개발 프리뷰(`npm run dev`)에서는 `window.localStorage`로 자동 저장됩니다. 외부 서버로 기사나 메타데이터를 전송하지 않습니다.
 
 ### 지금 "일괄 발행"을 누르면 내 계정에 실제로 글이 올라가나요?
-아니요. `v0.1.0`은 UI 프리뷰 및 발행 전 점검 마일스톤으로, 발행 모달은 로컬 상태 시뮬레이션만 실행합니다. 실제 플랫폼 발행 어댑터는 **Phase 2**에서 추가될 예정입니다.
+- **Ameba 블로그 (Chrome 확장 내):** 네. 로그인된 브라우저 세션으로 Ameba 편집기를 열어 선택한 모드(**입력만**, **초안**, **즉시 발행**)를 실행합니다. `npm run dev`에서는 UI 시뮬레이션으로 전환됩니다.
+- **Dev.to, Medium, Substack:** 아니요. 로컬 UI 시뮬레이션만 실행되며 외부 요청을 보내지 않습니다.
 
 ---
 
@@ -156,7 +164,7 @@ npm run build      # 타입 검사 및 Chrome MV3 빌드 (dist/)
 
 ## 로드맵
 
-- **Phase 1 (현재 `v0.1.0`):** 3개 플랫폼 독립 마크다운 에디터, 안전한 GFM 실시간 미리보기(원시 HTML 차단), YAML Frontmatter 가져오기, SEO 사전 검증, 5개 언어 i18n, 일괄 발행 UI 시뮬레이션.
+- **Phase 1 (완료):** 4개 플랫폼 독립 마크다운 에디터, 안전한 GFM 실시간 미리보기, YAML Frontmatter 가져오기, SEO 사전 검증, 5개 언어 i18n, **Ameba 블로그 실제 Chrome MV3 자동 입력·임시저장·발행 엔진**.
 - **Phase 2 (예정):** 최소 권한 옵트인 방식의 Dev.to API, Medium, Substack 실제 발행 어댑터 및 Dry-run 미리보기.
 
 ## 기여 및 라이선스

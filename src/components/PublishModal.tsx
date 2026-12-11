@@ -1,28 +1,36 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  AlertCircle,
   AlertTriangle,
   ArrowRight,
   CheckCircle2,
   Clock,
+  ExternalLink,
   Info,
   Loader2,
   RotateCcw,
   Send,
   X,
+  Zap,
 } from 'lucide-react';
 import { formatPublishModeLabel, PLATFORM_CONFIGS, PLATFORM_ORDER } from '../data/platforms';
 import type { TranslationKey } from '../i18n';
 import { useI18n } from '../i18n/context';
+import { markdownToAmebaHtml } from '../lib/ameba-html';
 import { getTextMetrics } from '../lib/markdown';
 import {
   getPlatformIssues,
   getPlatformReadiness,
   getReadinessLabel,
 } from '../lib/validation';
-import type {
-  PlatformArticleMap,
-  PlatformId,
-  PublishStepState,
+import {
+  AMEBA_PUBLISH_MESSAGE_TYPE,
+  type AmebaPublishErrorCode,
+  type AmebaPublishPayload,
+  type AmebaPublishResult,
+  type PlatformArticleMap,
+  type PlatformId,
+  type PublishStepState,
 } from '../types/article';
 import { PlatformIcon } from './PlatformBadge';
 
@@ -34,7 +42,7 @@ interface PublishModalProps {
   onJumpToPlatform: (platform: PlatformId) => void;
 }
 
-type SimulationPhase = 'idle' | 'running' | 'done';
+type ExecutionPhase = 'idle' | 'running' | 'done';
 
 const STEP_LABEL_KEYS: Record<PublishStepState, TranslationKey> = {
   idle: 'publishModal.step.idle',
@@ -42,15 +50,75 @@ const STEP_LABEL_KEYS: Record<PublishStepState, TranslationKey> = {
   validating: 'publishModal.step.validating',
   filling: 'publishModal.step.filling',
   completed: 'publishModal.step.completed',
+  failed: 'publishModal.step.failed',
   skipped: 'publishModal.step.skipped',
 };
+
+const AMEBA_ERROR_KEYS: Record<AmebaPublishErrorCode, TranslationKey> = {
+  NOT_LOGGED_IN: 'publishModal.amebaError.NOT_LOGGED_IN',
+  CAPTCHA_DETECTED: 'publishModal.amebaError.CAPTCHA_DETECTED',
+  EDITOR_TIMEOUT: 'publishModal.amebaError.EDITOR_TIMEOUT',
+  BODY_FILL_FAILED: 'publishModal.amebaError.BODY_FILL_FAILED',
+  SUBMIT_BUTTON_NOT_FOUND: 'publishModal.amebaError.SUBMIT_BUTTON_NOT_FOUND',
+  TAB_LOAD_TIMEOUT: 'publishModal.amebaError.TAB_LOAD_TIMEOUT',
+  SCRIPT_INJECTION_FAILED: 'publishModal.amebaError.SCRIPT_INJECTION_FAILED',
+  UNEXPECTED_ERROR: 'publishModal.amebaError.UNEXPECTED_ERROR',
+};
+
+function isChromeExtensionRuntime(): boolean {
+  return (
+    typeof chrome !== 'undefined' &&
+    typeof chrome.runtime !== 'undefined' &&
+    typeof chrome.runtime.id === 'string' &&
+    chrome.runtime.id.length > 0 &&
+    typeof chrome.runtime.sendMessage === 'function'
+  );
+}
 
 function getInitialStepMap(articles: PlatformArticleMap): Record<PlatformId, PublishStepState> {
   return {
     devto: getPlatformReadiness(articles.devto) === 'ready' ? 'idle' : 'skipped',
     medium: getPlatformReadiness(articles.medium) === 'ready' ? 'idle' : 'skipped',
     substack: getPlatformReadiness(articles.substack) === 'ready' ? 'idle' : 'skipped',
+    ameba: getPlatformReadiness(articles.ameba) === 'ready' ? 'idle' : 'skipped',
   };
+}
+
+function waitMs(ms: number, timersRef: { current: number[] }): Promise<void> {
+  return new Promise<void>((resolve) => {
+    const id = window.setTimeout(() => {
+      resolve();
+    }, ms);
+    timersRef.current.push(id);
+  });
+}
+
+async function sendAmebaPublishMessage(payload: AmebaPublishPayload): Promise<AmebaPublishResult> {
+  try {
+    const response = (await chrome.runtime.sendMessage({
+      type: AMEBA_PUBLISH_MESSAGE_TYPE,
+      payload,
+    })) as AmebaPublishResult | undefined;
+
+    if (!response || typeof response.ok !== 'boolean') {
+      return {
+        ok: false,
+        code: 'UNEXPECTED_ERROR',
+        message: 'No response received from extension background service worker.',
+        warnings: [],
+        steps: [{ step: 'runtime_message', status: 'failed' }],
+      };
+    }
+    return response;
+  } catch (err) {
+    return {
+      ok: false,
+      code: 'UNEXPECTED_ERROR',
+      message: err instanceof Error ? err.message : String(err),
+      warnings: [],
+      steps: [{ step: 'runtime_message', status: 'failed' }],
+    };
+  }
 }
 
 export function PublishModal({
@@ -61,11 +129,13 @@ export function PublishModal({
   onJumpToPlatform,
 }: PublishModalProps) {
   const { locale, t } = useI18n();
-  const [phase, setPhase] = useState<SimulationPhase>('idle');
+  const [phase, setPhase] = useState<ExecutionPhase>('idle');
   const [steps, setSteps] = useState<Record<PlatformId, PublishStepState>>(() =>
     getInitialStepMap(articles),
   );
+  const [amebaResult, setAmebaResult] = useState<AmebaPublishResult | null>(null);
   const timersRef = useRef<number[]>([]);
+  const runIdRef = useRef(0);
 
   const clearTimers = useCallback(() => {
     for (const id of timersRef.current) {
@@ -76,9 +146,11 @@ export function PublishModal({
 
   useEffect(() => {
     if (!open) {
+      runIdRef.current += 1;
       clearTimers();
       setPhase('idle');
       setSteps(getInitialStepMap(articles));
+      setAmebaResult(null);
     }
     return clearTimers;
   }, [open, articles, clearTimers]);
@@ -96,56 +168,113 @@ export function PublishModal({
 
   if (!open) return null;
 
+  const amebaRunsReal = isChromeExtensionRuntime();
   const readyPlatforms = PLATFORM_ORDER.filter(
     (id) => getPlatformReadiness(articles[id]) === 'ready',
   );
+  const hasRealExecutionInQueue = amebaRunsReal && readyPlatforms.includes('ameba');
 
   const completedCount = readyPlatforms.filter((id) => steps[id] === 'completed').length;
+  const failedCount = readyPlatforms.filter((id) => steps[id] === 'failed').length;
+  const settledCount = completedCount + failedCount;
 
-  const startSimulation = () => {
+  const focusAmebaTab = (tabId: number) => {
+    if (typeof chrome !== 'undefined' && typeof chrome.tabs?.update === 'function') {
+      void chrome.tabs.update(tabId, { active: true }).catch(() => {
+        // Ignore if tab was closed by user
+      });
+    }
+  };
+
+  const startQueue = async () => {
     if (readyPlatforms.length === 0 || phase === 'running') return;
     clearTimers();
+    const currentRunId = runIdRef.current + 1;
+    runIdRef.current = currentRunId;
+
     setPhase('running');
+    setAmebaResult(null);
 
     const initial: Record<PlatformId, PublishStepState> = {
       devto: readyPlatforms.includes('devto') ? 'queued' : 'skipped',
       medium: readyPlatforms.includes('medium') ? 'queued' : 'skipped',
       substack: readyPlatforms.includes('substack') ? 'queued' : 'skipped',
+      ameba: readyPlatforms.includes('ameba') ? 'queued' : 'skipped',
     };
     setSteps(initial);
 
-    let elapsed = 0;
     const queue = [...readyPlatforms];
 
-    queue.forEach((platformId) => {
-      const tValidate = window.setTimeout(() => {
-        setSteps((prev) => ({ ...prev, [platformId]: 'validating' }));
-      }, elapsed + Math.round(stepDelayMs * 0.5));
-      timersRef.current.push(tValidate);
+    for (const platformId of queue) {
+      if (runIdRef.current !== currentRunId) return;
 
-      const tFill = window.setTimeout(() => {
-        setSteps((prev) => ({ ...prev, [platformId]: 'filling' }));
-      }, elapsed + Math.round(stepDelayMs * 1.5));
-      timersRef.current.push(tFill);
+      if (platformId === 'ameba' && amebaRunsReal) {
+        setSteps((prev) => ({ ...prev, ameba: 'validating' }));
+        const bodyHtml = markdownToAmebaHtml(articles.ameba.body);
 
-      const tComplete = window.setTimeout(() => {
-        setSteps((prev) => ({ ...prev, [platformId]: 'completed' }));
-      }, elapsed + Math.round(stepDelayMs * 2.5));
-      timersRef.current.push(tComplete);
+        if (runIdRef.current !== currentRunId) return;
+        setSteps((prev) => ({ ...prev, ameba: 'filling' }));
 
-      elapsed += Math.round(stepDelayMs * 2.7);
-    });
+        const result = await sendAmebaPublishMessage({
+          title: articles.ameba.title,
+          bodyHtml,
+          seoTitle: articles.ameba.seoTitle,
+          tags: articles.ameba.tags,
+          publishMode: articles.ameba.publishMode,
+        });
 
-    const tDone = window.setTimeout(() => {
-      setPhase('done');
-    }, elapsed + 80);
-    timersRef.current.push(tDone);
+        if (runIdRef.current !== currentRunId) return;
+        setAmebaResult(result);
+        setSteps((prev) => ({ ...prev, ameba: result.ok ? 'completed' : 'failed' }));
+        continue;
+      }
+
+      // UI simulation for Dev.to / Medium / Substack (and Ameba outside Chrome extension)
+      await waitMs(Math.round(stepDelayMs * 0.5), timersRef);
+      if (runIdRef.current !== currentRunId) return;
+      setSteps((prev) => ({ ...prev, [platformId]: 'validating' }));
+
+      await waitMs(stepDelayMs, timersRef);
+      if (runIdRef.current !== currentRunId) return;
+      setSteps((prev) => ({ ...prev, [platformId]: 'filling' }));
+
+      await waitMs(stepDelayMs, timersRef);
+      if (runIdRef.current !== currentRunId) return;
+      setSteps((prev) => ({ ...prev, [platformId]: 'completed' }));
+
+      await waitMs(Math.round(stepDelayMs * 0.2), timersRef);
+    }
+
+    if (runIdRef.current !== currentRunId) return;
+    setPhase('done');
   };
 
-  const resetSimulation = () => {
+  const resetQueue = () => {
+    runIdRef.current += 1;
     clearTimers();
     setPhase('idle');
     setSteps(getInitialStepMap(articles));
+    setAmebaResult(null);
+  };
+
+  const getStepLabel = (id: PlatformId, stepState: PublishStepState): string => {
+    if (id === 'ameba' && amebaRunsReal) {
+      if (stepState === 'validating') return t('publishModal.amebaStep.validating');
+      if (stepState === 'filling') return t('publishModal.amebaStep.filling');
+      if (stepState === 'completed') {
+        if (amebaResult?.action === 'filled') return t('publishModal.amebaStep.filled');
+        if (amebaResult?.action === 'published') return t('publishModal.amebaStep.published');
+        return t('publishModal.amebaStep.draft_saved');
+      }
+    }
+    return t(STEP_LABEL_KEYS[stepState]);
+  };
+
+  const getAmebaErrorText = (result: AmebaPublishResult): string => {
+    if (result.code && AMEBA_ERROR_KEYS[result.code]) {
+      return t(AMEBA_ERROR_KEYS[result.code]);
+    }
+    return result.message || t('publishModal.amebaError.UNEXPECTED_ERROR');
   };
 
   return (
@@ -158,7 +287,7 @@ export function PublishModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="flex max-h-[90vh] w-full max-w-[660px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+      <div className="flex max-h-[90vh] w-full max-w-[680px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
         {/* Modal Header */}
         <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
           <div>
@@ -181,23 +310,55 @@ export function PublishModal({
 
         {/* Modal Body */}
         <div className="space-y-4 overflow-y-auto px-6 py-5">
-          {/* Explicit UI-only notice */}
-          <div className="flex items-start gap-2.5 rounded-xl border border-sky-200/80 bg-sky-50/70 px-3.5 py-3 text-xs leading-relaxed text-sky-900">
-            <Info className="mt-0.5 h-4 w-4 shrink-0 text-sky-600" />
-            <p>{t('publishModal.uiOnlyNotice')}</p>
-          </div>
+          {/* Runtime Mode Notice */}
+          {amebaRunsReal ? (
+            <div className="flex items-start gap-2.5 rounded-xl border border-emerald-200/80 bg-emerald-50/70 px-3.5 py-3 text-xs leading-relaxed text-emerald-950">
+              <Zap className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+              <p>{t('publishModal.hybridNotice')}</p>
+            </div>
+          ) : (
+            <div className="flex items-start gap-2.5 rounded-xl border border-sky-200/80 bg-sky-50/70 px-3.5 py-3 text-xs leading-relaxed text-sky-900">
+              <Info className="mt-0.5 h-4 w-4 shrink-0 text-sky-600" />
+              <p>{t('publishModal.uiOnlyNotice')}</p>
+            </div>
+          )}
 
           {/* Completion Summary */}
           {phase === 'done' && (
             <div
               data-testid="publish-demo-complete"
-              className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/80 px-4 py-3 text-xs text-emerald-900"
+              className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs ${
+                failedCount > 0
+                  ? 'border-amber-200 bg-amber-50/80 text-amber-950'
+                  : 'border-emerald-200 bg-emerald-50/80 text-emerald-900'
+              }`}
             >
               <div className="flex items-center gap-2 font-medium">
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-                <span>{t('publishModal.doneSummary', { count: completedCount })}</span>
+                {failedCount > 0 ? (
+                  <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
+                ) : (
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                )}
+                <span>
+                  {failedCount > 0
+                    ? t('publishModal.doneSummaryWithErrors', {
+                        succeeded: completedCount,
+                        total: readyPlatforms.length,
+                        failed: failedCount,
+                      })
+                    : hasRealExecutionInQueue
+                      ? t('publishModal.doneSummaryReal', {
+                          succeeded: completedCount,
+                          total: readyPlatforms.length,
+                        })
+                      : t('publishModal.doneSummary', { count: completedCount })}
+                </span>
               </div>
-              <span className="shrink-0 rounded-full bg-white/80 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
+              <span
+                className={`shrink-0 rounded-full bg-white/80 px-2 py-0.5 text-[11px] font-semibold ${
+                  failedCount > 0 ? 'text-amber-800' : 'text-emerald-700'
+                }`}
+              >
                 {completedCount}/{readyPlatforms.length}
               </span>
             </div>
@@ -216,11 +377,14 @@ export function PublishModal({
               const stepState = steps[id];
               const isReady = readiness === 'ready';
               const isDisabled = readiness === 'disabled';
+              const isRealRow = id === 'ameba' && amebaRunsReal;
 
               const publishModeLabel = formatPublishModeLabel(article.publishMode, locale);
               const hasCanonical =
                 (id === 'devto' && articles.devto.canonicalUrl.trim().length > 0) ||
                 (id === 'medium' && articles.medium.canonicalUrl.trim().length > 0);
+              const hasAmebaSeoTitle =
+                id === 'ameba' && articles.ameba.seoTitle.trim().length > 0;
 
               return (
                 <div
@@ -232,9 +396,11 @@ export function PublishModal({
                       : isReady
                         ? stepState === 'completed'
                           ? 'border-emerald-200 bg-emerald-50/30'
-                          : stepState === 'validating' || stepState === 'filling'
-                            ? 'border-slate-400 bg-slate-50/60'
-                            : 'border-slate-200 bg-white'
+                          : stepState === 'failed'
+                            ? 'border-rose-200 bg-rose-50/40'
+                            : stepState === 'validating' || stepState === 'filling'
+                              ? 'border-slate-400 bg-slate-50/60'
+                              : 'border-slate-200 bg-white'
                         : 'border-amber-200/80 bg-amber-50/30'
                   }`}
                 >
@@ -242,10 +408,32 @@ export function PublishModal({
                     <div className="flex min-w-0 items-start gap-3">
                       <PlatformIcon platform={id} size="md" />
                       <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           <span className="text-sm font-semibold text-slate-900">
                             {config.name}
                           </span>
+
+                          {/* Real Execution vs UI Demo Badge */}
+                          {id === 'ameba' ? (
+                            amebaRunsReal ? (
+                              <span
+                                data-testid="ameba-real-badge"
+                                className="inline-flex items-center gap-1 rounded-full bg-emerald-100/90 px-2 py-0.5 text-[10px] font-semibold text-emerald-800 ring-1 ring-emerald-200"
+                              >
+                                <Zap className="h-2.5 w-2.5" />
+                                {t('publishModal.realExecutionBadge')}
+                              </span>
+                            ) : (
+                              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600 ring-1 ring-slate-200/80">
+                                {t('publishModal.amebaDevFallbackBadge')}
+                              </span>
+                            )
+                          ) : (
+                            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-500">
+                              {t('publishModal.uiDemoBadge')}
+                            </span>
+                          )}
+
                           {isDisabled ? (
                             <span className="rounded-full bg-slate-200/80 px-2 py-0.5 text-[11px] font-medium text-slate-500">
                               {t('publishModal.disabledSkipped')}
@@ -264,6 +452,11 @@ export function PublishModal({
                               {hasCanonical && (
                                 <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700">
                                   {t('publishModal.canonicalSetBadge')}
+                                </span>
+                              )}
+                              {hasAmebaSeoTitle && (
+                                <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700">
+                                  {t('publishModal.amebaSeoTitleBadge')}
                                 </span>
                               )}
                               {id === 'substack' && (
@@ -328,20 +521,32 @@ export function PublishModal({
                           {stepState === 'queued' && (
                             <>
                               <Clock className="h-3.5 w-3.5 text-slate-400" />
-                              <span className="text-slate-500">{t(STEP_LABEL_KEYS[stepState])}</span>
+                              <span className="text-slate-500">
+                                {getStepLabel(id, stepState)}
+                              </span>
                             </>
                           )}
                           {(stepState === 'validating' || stepState === 'filling') && (
                             <>
                               <Loader2 className="h-3.5 w-3.5 animate-spin text-slate-700" />
-                              <span className="text-slate-800">{t(STEP_LABEL_KEYS[stepState])}</span>
+                              <span className="text-slate-800">
+                                {getStepLabel(id, stepState)}
+                              </span>
                             </>
                           )}
                           {stepState === 'completed' && (
                             <>
                               <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
                               <span className="text-emerald-700">
-                                {t(STEP_LABEL_KEYS[stepState])}
+                                {getStepLabel(id, stepState)}
+                              </span>
+                            </>
+                          )}
+                          {stepState === 'failed' && (
+                            <>
+                              <AlertCircle className="h-3.5 w-3.5 text-rose-600" />
+                              <span className="text-rose-700">
+                                {getStepLabel(id, stepState)}
                               </span>
                             </>
                           )}
@@ -353,12 +558,17 @@ export function PublishModal({
                   {/* Mini progress steps while running or done */}
                   {isReady && phase !== 'idle' && (
                     <div className="mt-3 grid grid-cols-3 gap-1.5 border-t border-slate-100 pt-2.5">
-                      {(
-                        [
-                          { key: 'validating', label: t('publishModal.progressStep1') },
-                          { key: 'filling', label: t('publishModal.progressStep2') },
-                          { key: 'completed', label: t('publishModal.progressStep3') },
-                        ] as const
+                      {(isRealRow
+                        ? ([
+                            { key: 'validating', label: t('publishModal.amebaProgressStep1') },
+                            { key: 'filling', label: t('publishModal.amebaProgressStep2') },
+                            { key: 'completed', label: t('publishModal.amebaProgressStep3') },
+                          ] as const)
+                        : ([
+                            { key: 'validating', label: t('publishModal.progressStep1') },
+                            { key: 'filling', label: t('publishModal.progressStep2') },
+                            { key: 'completed', label: t('publishModal.progressStep3') },
+                          ] as const)
                       ).map((step, index) => {
                         const order =
                           stepState === 'queued'
@@ -367,25 +577,100 @@ export function PublishModal({
                               ? 0
                               : stepState === 'filling'
                                 ? 1
-                                : 2;
-                        const isDoneStep = order > index || (order === 2 && index === 2);
-                        const isCurrentStep = order === index && order < 2;
+                                : stepState === 'failed'
+                                  ? 1
+                                  : 2;
+                        const isFailedStep = stepState === 'failed' && index === 1;
+                        const isDoneStep =
+                          stepState === 'failed'
+                            ? index === 0
+                            : order > index || (order === 2 && index === 2);
+                        const isCurrentStep =
+                          stepState !== 'failed' && order === index && order < 2;
 
                         return (
                           <div
                             key={step.key}
                             className={`rounded-md px-2 py-1 text-[10.5px] font-medium transition-colors ${
-                              isDoneStep
-                                ? 'bg-emerald-100/70 text-emerald-800'
-                                : isCurrentStep
-                                  ? 'bg-slate-900 text-white'
-                                  : 'bg-slate-100 text-slate-400'
+                              isFailedStep
+                                ? 'bg-rose-100 text-rose-800'
+                                : isDoneStep
+                                  ? 'bg-emerald-100/70 text-emerald-800'
+                                  : isCurrentStep
+                                    ? 'bg-slate-900 text-white'
+                                    : 'bg-slate-100 text-slate-400'
                             }`}
                           >
                             {step.label}
                           </div>
                         );
                       })}
+                    </div>
+                  )}
+
+                  {/* Real Ameba Execution Outcome / Warnings / Focus Tab */}
+                  {id === 'ameba' && isRealRow && amebaResult && (
+                    <div
+                      data-testid="ameba-execution-result"
+                      className="mt-3 space-y-2 border-t border-slate-100 pt-2.5 text-xs"
+                    >
+                      {amebaResult.ok && amebaResult.filled && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-emerald-800">
+                          <span>
+                            {t('publishModal.amebaFilledDetail', {
+                              method:
+                                amebaResult.filled.bodyMethod === 'html_mode'
+                                  ? t('publishModal.amebaMethodHtml')
+                                  : t('publishModal.amebaMethodIframe'),
+                              tags: amebaResult.filled.tagsAdded,
+                              requested: amebaResult.filled.tagsRequested,
+                            })}
+                          </span>
+                          {typeof amebaResult.tabId === 'number' && (
+                            <button
+                              type="button"
+                              onClick={() => focusAmebaTab(amebaResult.tabId!)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-white px-2.5 py-1 text-[11px] font-medium text-emerald-800 transition-colors hover:bg-emerald-50"
+                            >
+                              <span>{t('publishModal.focusAmebaTab')}</span>
+                              <ExternalLink className="h-3 w-3" />
+                            </button>
+                          )}
+                        </div>
+                      )}
+
+                      {!amebaResult.ok && (
+                        <div className="flex flex-wrap items-start justify-between gap-2 rounded-lg bg-rose-100/70 px-3 py-2 text-rose-800">
+                          <div className="flex min-w-0 items-start gap-1.5">
+                            <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                            <span className="leading-snug">{getAmebaErrorText(amebaResult)}</span>
+                          </div>
+                          {typeof amebaResult.tabId === 'number' && (
+                            <button
+                              type="button"
+                              onClick={() => focusAmebaTab(amebaResult.tabId!)}
+                              className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-rose-300 bg-white px-2.5 py-1 text-[11px] font-medium text-rose-800 transition-colors hover:bg-rose-50"
+                            >
+                              <span>{t('publishModal.focusAmebaTab')}</span>
+                              <ExternalLink className="h-3 w-3" />
+                            </button>
+                          )}
+                        </div>
+                      )}
+
+                      {amebaResult.warnings.length > 0 && (
+                        <ul className="space-y-1">
+                          {amebaResult.warnings.map((warning, idx) => (
+                            <li
+                              key={`${idx}-${warning}`}
+                              className="flex items-start gap-1.5 rounded-lg bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-800"
+                            >
+                              <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
+                              <span>{warning}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
                     </div>
                   )}
                 </div>
@@ -400,24 +685,42 @@ export function PublishModal({
             {readyPlatforms.length === 0
               ? t('publishModal.footerNoReady')
               : phase === 'running'
-                ? t('publishModal.footerRunning', {
-                    completed: completedCount,
-                    total: readyPlatforms.length,
-                  })
+                ? t(
+                    hasRealExecutionInQueue
+                      ? 'publishModal.footerRunningHybrid'
+                      : 'publishModal.footerRunning',
+                    {
+                      completed: settledCount,
+                      total: readyPlatforms.length,
+                    },
+                  )
                 : phase === 'done'
-                  ? t('publishModal.footerDone')
-                  : t('publishModal.footerReady', { count: readyPlatforms.length })}
+                  ? t(
+                      hasRealExecutionInQueue
+                        ? 'publishModal.footerDoneHybrid'
+                        : 'publishModal.footerDone',
+                    )
+                  : t(
+                      hasRealExecutionInQueue
+                        ? 'publishModal.footerReadyHybrid'
+                        : 'publishModal.footerReady',
+                      { count: readyPlatforms.length },
+                    )}
           </div>
 
           <div className="flex items-center gap-2">
             {phase === 'done' && (
               <button
                 type="button"
-                onClick={resetSimulation}
+                onClick={resetQueue}
                 className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
-                <span>{t('publishModal.resetDemo')}</span>
+                <span>
+                  {hasRealExecutionInQueue
+                    ? t('publishModal.resetQueue')
+                    : t('publishModal.resetDemo')}
+                </span>
               </button>
             )}
 
@@ -433,18 +736,26 @@ export function PublishModal({
               <button
                 type="button"
                 disabled={readyPlatforms.length === 0 || phase === 'running'}
-                onClick={startSimulation}
+                onClick={() => void startQueue()}
                 className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#0F172A] px-4 py-1.5 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-45"
               >
                 {phase === 'running' ? (
                   <>
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    <span>{t('publishModal.runningCta')}</span>
+                    <span>
+                      {hasRealExecutionInQueue
+                        ? t('publishModal.runningRealCta')
+                        : t('publishModal.runningCta')}
+                    </span>
                   </>
                 ) : (
                   <>
                     <Send className="h-3.5 w-3.5" />
-                    <span>{t('publishModal.startSimulation')}</span>
+                    <span>
+                      {hasRealExecutionInQueue
+                        ? t('publishModal.startRealAndDemo')
+                        : t('publishModal.startSimulation')}
+                    </span>
                   </>
                 )}
               </button>

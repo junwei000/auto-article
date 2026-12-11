@@ -41,8 +41,8 @@ export function HeaderBar({
             <span className="whitespace-nowrap text-[15px] font-semibold tracking-tight text-slate-900">
               Auto Article
             </span>
-            <span className="hidden text-xs text-slate-400 min-[1360px]:inline">/</span>
-            <span className="hidden whitespace-nowrap text-xs font-medium text-slate-600 min-[1360px]:inline">
+            <span className="hidden text-xs text-slate-400 min-[1560px]:inline">/</span>
+            <span className="hidden whitespace-nowrap text-xs font-medium text-slate-600 min-[1560px]:inline">
               {t('app.subtitle')}
             </span>
             <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-500">
@@ -54,7 +54,7 @@ export function HeaderBar({
         {/* Center: Quick Platform Status Pills */}
         <nav
           aria-label={t('header.platformNavAria')}
-          className="hidden shrink-0 items-center gap-1 rounded-full border border-slate-200/80 bg-[#F7F8FA] p-1 lg:flex"
+          className="hidden shrink-0 items-center gap-0.5 rounded-full border border-slate-200/80 bg-[#F7F8FA] p-1 lg:flex xl:gap-1"
         >
           {PLATFORM_ORDER.map((id) => {
             const config = PLATFORM_CONFIGS[id];
@@ -74,7 +74,7 @@ export function HeaderBar({
                 key={id}
                 type="button"
                 onClick={() => onSelectPlatform(id)}
-                className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium transition-all ${
+                className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-1 text-xs font-medium transition-all min-[1400px]:gap-1.5 min-[1400px]:px-2.5 ${
                   isActive
                     ? 'bg-white text-slate-900 shadow-2xs ring-1 ring-slate-200/90'
                     : 'text-slate-600 hover:bg-white/60 hover:text-slate-900'
@@ -83,7 +83,7 @@ export function HeaderBar({
                 <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${dotClass}`} />
                 <span>{config.name}</span>
                 <span
-                  className={`text-[11px] ${
+                  className={`hidden text-[11px] min-[1360px]:inline ${
                     status === 'ready'
                       ? 'text-emerald-700'
                       : status === 'disabled'
@@ -102,7 +102,7 @@ export function HeaderBar({
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <div
             aria-live="polite"
-            className="hidden items-center gap-1.5 pr-1 whitespace-nowrap text-[11px] text-slate-400 min-[1420px]:flex"
+            className="hidden items-center gap-1.5 pr-1 whitespace-nowrap text-[11px] text-slate-400 min-[1560px]:flex"
           >
             {saveStatus === 'saving' ? (
               <span>{t('header.savingDraft')}</span>

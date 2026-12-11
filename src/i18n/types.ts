@@ -100,6 +100,10 @@ export interface TranslationDictionary {
   'platform.substack.description': string;
   'platform.substack.titlePlaceholder': string;
   'platform.substack.editorPlaceholder': string;
+  'platform.ameba.shortLabel': string;
+  'platform.ameba.description': string;
+  'platform.ameba.titlePlaceholder': string;
+  'platform.ameba.editorPlaceholder': string;
 
   // Workspace editor
   'editor.includeInPublish': string;
@@ -109,6 +113,9 @@ export interface TranslationDictionary {
   'editor.copyFromOther': string;
   'editor.copyMenuHeading': string;
   'editor.copiedNotice': string;
+  'editor.copyAmebaHtml': string;
+  'editor.copiedAmebaHtmlNotice': string;
+  'editor.copyAmebaHtmlFailed': string;
   'editor.untitledDraft': string;
   'editor.clearCurrent': string;
   'editor.viewModeAria': string;
@@ -148,6 +155,7 @@ export interface TranslationDictionary {
   // Live preview
   'preview.header': string;
   'preview.seriesBadge': string;
+  'preview.seoTitleBadge': string;
   'preview.emptyTitle': string;
   'preview.emptyHint': string;
   'preview.noTitlePlaceholder': string;
@@ -167,6 +175,7 @@ export interface TranslationDictionary {
   'settings.summaryAudiencePaid': string;
   'settings.summarySendEmail': string;
   'settings.summaryWebOnly': string;
+  'settings.summarySeoTitleSet': string;
   'settings.tagsLabel': string;
   'settings.tagsCountUnlimited': string;
   'settings.tagsOverLimit': string;
@@ -177,6 +186,13 @@ export interface TranslationDictionary {
   'settings.devtoTagsPlaceholder': string;
   'settings.mediumTagsPlaceholder': string;
   'settings.substackTagsPlaceholder': string;
+  'settings.amebaTagsPlaceholder': string;
+  'settings.amebaSeoTitleLabel': string;
+  'settings.amebaSeoTitlePlaceholder': string;
+  'settings.amebaSeoTitleHint': string;
+  'settings.amebaPublishModeFillHint': string;
+  'settings.amebaPublishModeDraftHint': string;
+  'settings.amebaPublishModePublishHint': string;
   'settings.canonicalUrlLabel': string;
   'settings.canonicalUrlPlaceholder': string;
   'settings.invalidUrlError': string;
@@ -197,16 +213,24 @@ export interface TranslationDictionary {
   'settings.disabledHint': string;
 
   // Publish modes
+  'publishMode.fill': string;
   'publishMode.draft': string;
   'publishMode.publish': string;
   'publishMode.unlisted': string;
 
-  // One-click publish simulation modal
+  // One-click publish confirmation modal
   'publishModal.title': string;
   'publishModal.subtitle': string;
   'publishModal.closeAria': string;
   'publishModal.uiOnlyNotice': string;
+  'publishModal.hybridNotice': string;
+  'publishModal.realExecutionBadge': string;
+  'publishModal.uiDemoBadge': string;
+  'publishModal.amebaDevFallbackBadge': string;
+  'publishModal.amebaSeoTitleBadge': string;
   'publishModal.doneSummary': string;
+  'publishModal.doneSummaryReal': string;
+  'publishModal.doneSummaryWithErrors': string;
   'publishModal.disabledSkipped': string;
   'publishModal.wordsCount': string;
   'publishModal.tagsCount': string;
@@ -219,18 +243,45 @@ export interface TranslationDictionary {
   'publishModal.step.validating': string;
   'publishModal.step.filling': string;
   'publishModal.step.completed': string;
+  'publishModal.step.failed': string;
   'publishModal.step.skipped': string;
+  'publishModal.amebaStep.validating': string;
+  'publishModal.amebaStep.filling': string;
+  'publishModal.amebaStep.filled': string;
+  'publishModal.amebaStep.draft_saved': string;
+  'publishModal.amebaStep.published': string;
   'publishModal.progressStep1': string;
   'publishModal.progressStep2': string;
   'publishModal.progressStep3': string;
+  'publishModal.amebaProgressStep1': string;
+  'publishModal.amebaProgressStep2': string;
+  'publishModal.amebaProgressStep3': string;
+  'publishModal.amebaFilledDetail': string;
+  'publishModal.amebaMethodHtml': string;
+  'publishModal.amebaMethodIframe': string;
+  'publishModal.focusAmebaTab': string;
+  'publishModal.amebaError.NOT_LOGGED_IN': string;
+  'publishModal.amebaError.CAPTCHA_DETECTED': string;
+  'publishModal.amebaError.EDITOR_TIMEOUT': string;
+  'publishModal.amebaError.BODY_FILL_FAILED': string;
+  'publishModal.amebaError.SUBMIT_BUTTON_NOT_FOUND': string;
+  'publishModal.amebaError.TAB_LOAD_TIMEOUT': string;
+  'publishModal.amebaError.SCRIPT_INJECTION_FAILED': string;
+  'publishModal.amebaError.UNEXPECTED_ERROR': string;
   'publishModal.footerNoReady': string;
   'publishModal.footerRunning': string;
+  'publishModal.footerRunningHybrid': string;
   'publishModal.footerDone': string;
+  'publishModal.footerDoneHybrid': string;
   'publishModal.footerReady': string;
+  'publishModal.footerReadyHybrid': string;
   'publishModal.resetDemo': string;
+  'publishModal.resetQueue': string;
   'publishModal.close': string;
   'publishModal.runningCta': string;
+  'publishModal.runningRealCta': string;
   'publishModal.startSimulation': string;
+  'publishModal.startRealAndDemo': string;
 
   // Confirm clear modal
   'clearModal.title': string;

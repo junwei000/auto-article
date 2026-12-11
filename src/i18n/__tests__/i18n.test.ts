@@ -80,11 +80,13 @@ describe('i18n dictionary integrity across all 5 locales', () => {
   it('provides complete localized sample articles for every locale', () => {
     for (const locale of SUPPORTED_LOCALES) {
       const samples = getSampleArticles(locale);
-      for (const platform of ['devto', 'medium', 'substack'] as const) {
+      for (const platform of ['devto', 'medium', 'substack', 'ameba'] as const) {
         expect(samples[platform].title.trim().length).toBeGreaterThan(10);
         expect(samples[platform].body.trim().length).toBeGreaterThan(50);
         expect(samples[platform].tags.length).toBeGreaterThan(0);
       }
+      expect(samples.ameba.seoTitle.trim().length).toBeGreaterThan(5);
+      expect(samples.ameba.publishMode).toBe('draft');
     }
   });
 });
@@ -205,12 +207,18 @@ describe('Chrome MV3 manifest and _locales consistency', () => {
       name: string;
       description: string;
       permissions: string[];
+      host_permissions?: string[];
       action: { default_title: string };
     };
 
     expect(manifest.manifest_version).toBe(3);
     expect(manifest.default_locale).toBe('en');
-    expect(manifest.permissions).toEqual(['storage']);
+    expect(manifest.permissions).toEqual(['storage', 'scripting']);
+    expect(manifest.permissions).not.toContain('tabs');
+    expect(manifest.host_permissions).toEqual([
+      'https://blog.ameba.jp/*',
+      'https://www.ameba.jp/*',
+    ]);
 
     const msgTokens = [...manifestRaw.matchAll(/__MSG_([a-zA-Z0-9_]+)__/g)].map((m) => m[1]);
     expect(msgTokens).toContain('extName');
@@ -231,6 +239,8 @@ describe('Chrome MV3 manifest and _locales consistency', () => {
           `Missing or empty "${token}" in _locales/${chromeLocale}/messages.json`,
         ).toBeGreaterThan(0);
       }
+      expect(catalog.extDescription?.message).toContain('Ameba');
+      expect((catalog.extDescription?.message ?? '').length).toBeLessThanOrEqual(132);
     }
   });
 });

@@ -16,7 +16,7 @@ export function TagInput({ tags, maxTags, placeholder, onChange }: TagInputProps
   const addTagsFromRaw = (raw: string) => {
     const incoming = raw
       .split(/[,，]/)
-      .map((item) => item.trim())
+      .map((item) => item.trim().replace(/^[#＃]+/, '').trim())
       .filter(Boolean);
     if (incoming.length === 0) return;
 

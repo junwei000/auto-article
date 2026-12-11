@@ -44,18 +44,18 @@ export function PlatformSidebar({
   return (
     <aside
       aria-label={t('sidebar.ariaLabel')}
-      className="flex w-full shrink-0 flex-col justify-between gap-4 border-b border-[#E5E7EB] bg-[#F7F8FA] p-4 lg:w-[272px] lg:border-r lg:border-b-0"
+      className="flex w-full shrink-0 flex-col justify-between gap-3.5 border-b border-[#E5E7EB] bg-[#F7F8FA] p-3.5 lg:w-[272px] lg:overflow-y-auto lg:border-r lg:border-b-0"
     >
       {/* Top: Platform Cards */}
       <div>
-        <div className="mb-2.5 flex items-center justify-between px-0.5">
+        <div className="mb-2 flex items-center justify-between px-0.5">
           <h2 className="text-xs font-semibold tracking-wide text-slate-500">
             {t('sidebar.platformsHeading', { count: PLATFORM_ORDER.length })}
           </h2>
           <span className="text-[11px] text-slate-400">{t('sidebar.independentHint')}</span>
         </div>
 
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 lg:grid-cols-1">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1">
           {PLATFORM_ORDER.map((id) => {
             const config = PLATFORM_CONFIGS[id];
             const article = articles[id];
@@ -76,7 +76,7 @@ export function PlatformSidebar({
                     onSelectPlatform(id);
                   }
                 }}
-                className={`group relative rounded-xl border p-3 text-left transition-all ${
+                className={`group relative rounded-xl border p-2.5 text-left transition-all ${
                   isActive
                     ? 'border-slate-900/20 bg-white shadow-xs ring-1 ring-slate-900/8'
                     : 'border-[#E5E7EB] bg-white/70 hover:border-slate-300 hover:bg-white'

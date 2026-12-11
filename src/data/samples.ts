@@ -107,6 +107,32 @@ That's it for this issue. If you run a multi-channel editorial workflow of your 
       sendEmail: true,
       publishMode: 'draft',
     },
+    ameba: {
+      enabled: true,
+      title: 'How to Write Clean, Readable SEO Posts for Ameba Blog from Markdown',
+      seoTitle: 'Ameba Blog Markdown to Safe HTML SEO Workflow Guide',
+      body: `Writing long-form articles directly inside a rich-text editor makes formatting inconsistent. With a Markdown-first workflow, you can draft cleanly and convert headings, lists, and comparison tables into safe Ameba HTML automatically.
+
+## Three Formatting Rules That Boost Ameba Readability
+
+Ameba Blog readers skim on mobile first, so clear visual rhythm matters more than dense walls of text.
+
+| Element | Markdown Input | Ameba HTML Output |
+| --- | --- | --- |
+| Section heading | \`## Heading\` | \`<h2>\` with clear hierarchy |
+| Comparison table | GFM pipe table | Clean bordered \`<table>\` |
+| Code snippet | Fenced block | Escaped \`<pre><code>\` |
+
+## Pre-Publish SEO Checklist for Ameba
+
+- Set a focused **Search Display Title** under 60 characters for Google snippets.
+- Choose up to **10 relevant hashtags** (without leading \`#\`) to reach topic feeds.
+- Save as a **Draft** first to preview mobile layout inside Ameba before publishing.
+
+> Tip: Keep paragraphs concise (2–3 sentences) so Japanese and international mobile readers stay engaged.`,
+      tags: ['AmebaBlog', 'SEO', 'Markdown', 'BloggingTips'],
+      publishMode: 'draft',
+    },
   }),
 
   zh: () => ({
@@ -210,6 +236,32 @@ Dev.to 偏好工程细节与代码实操，Medium 偏好观点推演，而 Subst
       tags: ['SEO 实战', '内容增长', '独立开发'],
       audience: 'everyone',
       sendEmail: true,
+      publishMode: 'draft',
+    },
+    ameba: {
+      enabled: true,
+      title: '用 Markdown 高效撰写 Ameba 博客 SEO 长文并一键转安全 HTML',
+      seoTitle: 'Ameba 博客 Markdown 转 HTML 与 SEO 发文实操指南',
+      body: `直接在网页富文本编辑器里敲长文，很容易出现标题层级混乱、表格错位和代码样式丢失。采用 Markdown 优先工作流，可以在本地定稿后一键转为干净安全的 Ameba HTML 并自动填入编辑页。
+
+## 提升 Ameba 完读率的 3 个排版要点
+
+Ameba 读者以移动端浏览为主，清晰的小标题与留白节奏远比大段文字更易阅读。
+
+| 排版元素 | Markdown 写法 | Ameba HTML 输出 |
+| --- | --- | --- |
+| 章节小标题 | \`## 二级标题\` | 语义化 \`<h2>\` 标签 |
+| 对比表格 | GFM 管道表格 | 自带浅灰边框的 \`<table>\` |
+| 引用高亮 | \`> 引用文本\` | 标准 \`<blockquote>\` |
+
+## Ameba 发布前检查建议
+
+- 选填 **検索表示タイトル**（建议 ≤60 字符），优化搜索结果展示。
+- 精选不超过 **10 个ハッシュタグ**（无需输入 \`#\`），精准进入话题流。
+- 首次实测建议默认使用 **草稿（下書き保存）** 模式，确认排版无误后再正式投稿。
+
+> 提示：在 Chrome 扩展中已登录 Ameba 时，一键发布将自动打开编辑页并填入全部字段。`,
+      tags: ['アメブロ', 'SEO対策', 'Markdown', 'ブログ運営'],
       publishMode: 'draft',
     },
   }),
@@ -319,6 +371,32 @@ Dev.to ценит инженерную конкретику, Medium — цель
       sendEmail: true,
       publishMode: 'draft',
     },
+    ameba: {
+      enabled: true,
+      title: 'Как готовить SEO-статьи для Ameba Blog в Markdown и публиковать без ручной вёрстки',
+      seoTitle: 'Markdown в безопасный HTML для Ameba Blog: пошаговый SEO-гайд',
+      body: `Набирать длинные статьи прямо в визуальном редакторе неудобно: ломаются заголовки, таблицы и блоки кода. Подход Markdown-first позволяет спокойно отредактировать черновик и автоматически преобразовать его в чистый безопасный HTML для Ameba.
+
+## Три правила оформления для читателей Ameba
+
+Большинство читателей открывают Ameba со смартфона, поэтому короткие абзацы и чёткая структура напрямую влияют на дочитываемость.
+
+| Элемент | Разметка Markdown | Вывод для Ameba HTML |
+| --- | --- | --- |
+| Подзаголовок | \`## Раздел\` | Семантический \`<h2>\` |
+| Таблица | GFM-таблица | Аккуратная \`<table>\` с рамками |
+| Цитата | \`> Тезис\` | Блок \`<blockquote>\` |
+
+## Чек-лист перед сохранением в Ameba
+
+- Задайте **SEO-заголовок для поиска** до 60 символов для точного сниппета.
+- Добавьте до **10 хэштегов** без символа \`#\` для попадания в тематические ленты.
+- Для первой проверки используйте режим **Черновик**, чтобы оценить верстку на стороне Ameba.
+
+> Совет: в расширении Chrome автозаполнение сразу подставит заголовок, HTML-текст, SEO-заголовок и хэштеги.`,
+      tags: ['AmebaBlog', 'SEO', 'Markdown', 'Блогинг'],
+      publishMode: 'draft',
+    },
   }),
 
   ja: () => ({
@@ -425,6 +503,32 @@ Dev.to は実装詳細、Medium は構造化された考察、Substack は読者
       sendEmail: true,
       publishMode: 'draft',
     },
+    ameba: {
+      enabled: true,
+      title: 'Markdown原稿からアメブロ用HTMLへ自動変換してSEO記事を快適に下書き保存する方法',
+      seoTitle: 'アメブロSEO記事をMarkdownから安全HTMLへ変換して自動入力',
+      body: `リッチテキストエディタで長文を直接編集すると、見出し階層の崩れや表レイアウトの調整に時間がかかりがちです。Markdownで原稿を整えておけば、AmebaブログのHTML表示に適した安全なHTMLへ一括変換できます。
+
+## アメブロで読まれやすい3つの構成ポイント
+
+スマートフォン読者が多いため、見出し・箇条書き・比較表を組み合わせて視認性を高めるのが効果的です。
+
+| 要素 | Markdown記法 | Ameba向けHTML出力 |
+| --- | --- | --- |
+| セクション見出し | \`## 見出し\` | 検索評価に適した \`<h2>\` |
+| 比較表 | GFMテーブル | 枠線付きの読みやすい \`<table>\` |
+| 引用メモ | \`> 引用文\` | 標準の \`<blockquote>\` |
+
+## 投稿前のSEOチェックリスト
+
+- **検索表示タイトル**は60文字以内を目安に主要キーワードを前方に配置する
+- **ハッシュタグ**は \`#\` なしで最大 **10件** に絞り、記事テーマと一致させる
+- 初回テスト時は **下書き保存** モードで表示崩れを確認してから公開する
+
+> ヒント：Chrome拡張から実行すると、ログイン済みのアメブロ編集画面へタイトル・本文・検索タイトル・ハッシュタグを自動で入力します。`,
+      tags: ['アメブロ', 'SEO対策', 'ブログ運営', 'Markdown'],
+      publishMode: 'draft',
+    },
   }),
 
   ko: () => ({
@@ -529,6 +633,32 @@ Dev.to는 실행 가능한 코드, Medium은 구조화된 통찰, Substack은 �
       tags: ['SEO 실전', '콘텐츠 성장', '인디 메이커'],
       audience: 'everyone',
       sendEmail: true,
+      publishMode: 'draft',
+    },
+    ameba: {
+      enabled: true,
+      title: '마크다운으로 Ameba 블로그 SEO 글을 작성하고 안전한 HTML로 자동 입력하는 워크플로우',
+      seoTitle: 'Ameba 블로그 마크다운→HTML 변환 및 SEO 임시저장 가이드',
+      body: `웹 리치 텍스트 편집기에서 긴 글을 직접 다듬으면 제목 계층과 표 서식이 쉽게 흐트러집니다. 마크다운으로 먼저 완성한 뒤 안전한 Ameba HTML로 변환하면 일관된 가독성을 유지할 수 있습니다.
+
+## Ameba 모바일 가독성을 높이는 3가지 포인트
+
+Ameba 블로그 독자는 모바일 비중이 높으므로 짧은 문단과 시각적 구분이 완독률을 좌우합니다.
+
+| 구성 요소 | 마크다운 입력 | Ameba HTML 출력 |
+| --- | --- | --- |
+| 섹션 제목 | \`## 소제목\` | 시맨틱 \`<h2>\` 태그 |
+| 비교표 | GFM 표 | 테두리가 깔끔한 \`<table>\` |
+| 인용구 | \`> 핵심 문장\` | 표준 \`<blockquote>\` |
+
+## Ameba 발행 전 점검표
+
+- **검색 노출 제목**을 60자 이내로 입력해 검색 결과 스니펫을 최적화하세요.
+- \`#\` 없이 핵심 **해시태그 최대 10개**를 선택해 주제 피드 노출을 높이세요.
+- 첫 테스트에서는 **초안(임시저장)** 모드로 편집 화면을 먼저 확인하는 것을 권장합니다.
+
+> 팁: Chrome 확장 프로그램에서는 로그인된 Ameba 세션을 사용해 제목·본문·검색 제목·해시태그를 자동으로 채워 줍니다.`,
+      tags: ['Ameba블로그', 'SEO전략', '마크다운', '블로그운영'],
       publishMode: 'draft',
     },
   }),

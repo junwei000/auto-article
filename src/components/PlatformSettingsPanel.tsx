@@ -3,6 +3,7 @@ import { formatPublishModeLabel, PLATFORM_CONFIGS } from '../data/platforms';
 import { useI18n } from '../i18n/context';
 import { isValidHttpUrl } from '../lib/validation';
 import type {
+  AmebaArticle,
   DevtoArticle,
   MediumArticle,
   PlatformArticleMap,
@@ -19,6 +20,7 @@ interface PlatformSettingsPanelProps {
   onUpdateDevto: (patch: Partial<DevtoArticle>) => void;
   onUpdateMedium: (patch: Partial<MediumArticle>) => void;
   onUpdateSubstack: (patch: Partial<SubstackArticle>) => void;
+  onUpdateAmeba: (patch: Partial<AmebaArticle>) => void;
 }
 
 export function PlatformSettingsPanel({
@@ -29,6 +31,7 @@ export function PlatformSettingsPanel({
   onUpdateDevto,
   onUpdateMedium,
   onUpdateSubstack,
+  onUpdateAmeba,
 }: PlatformSettingsPanelProps) {
   const { locale, t } = useI18n();
   const config = PLATFORM_CONFIGS[platform];
@@ -61,7 +64,7 @@ export function PlatformSettingsPanel({
     if (medium.tags.length > 5 || !isValidHttpUrl(medium.canonicalUrl)) {
       hasWarning = true;
     }
-  } else {
+  } else if (platform === 'substack') {
     const substack = articles.substack;
     summaryItems.push(formatPublishModeLabel(substack.publishMode, locale));
     summaryItems.push(
@@ -74,6 +77,14 @@ export function PlatformSettingsPanel({
     );
     if (substack.tags.length > 0) {
       summaryItems.push(t('settings.summaryTags', { count: substack.tags.length }));
+    }
+  } else {
+    const ameba = articles.ameba;
+    summaryItems.push(formatPublishModeLabel(ameba.publishMode, locale));
+    summaryItems.push(t('settings.summaryTags', { count: ameba.tags.length }));
+    if (ameba.seoTitle.trim()) summaryItems.push(t('settings.summarySeoTitleSet'));
+    if (ameba.tags.length > 10) {
+      hasWarning = true;
     }
   }
 
@@ -379,6 +390,84 @@ export function PlatformSettingsPanel({
                   />
                   <span>{t('settings.sendEmailLabel')}</span>
                 </label>
+              </div>
+            </div>
+          )}
+
+          {platform === 'ameba' && (
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div className="md:col-span-2">
+                <TagInput
+                  tags={articles.ameba.tags}
+                  maxTags={10}
+                  placeholder={t('settings.amebaTagsPlaceholder')}
+                  onChange={(tags) => onUpdateAmeba({ tags })}
+                />
+              </div>
+
+              <div>
+                <div className="mb-1.5 flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="ameba-seo-title"
+                    className="block text-xs font-medium text-slate-600"
+                  >
+                    {t('settings.amebaSeoTitleLabel')}
+                  </label>
+                  <span
+                    className={`text-[11px] tabular-nums ${
+                      articles.ameba.seoTitle.trim().length === 0
+                        ? 'text-slate-400'
+                        : articles.ameba.seoTitle.trim().length <= 60
+                          ? 'text-emerald-600'
+                          : 'text-amber-600'
+                    }`}
+                  >
+                    {t('settings.amebaSeoTitleHint', {
+                      count: articles.ameba.seoTitle.trim().length,
+                    })}
+                  </span>
+                </div>
+                <input
+                  id="ameba-seo-title"
+                  type="text"
+                  value={articles.ameba.seoTitle}
+                  onChange={(e) => onUpdateAmeba({ seoTitle: e.target.value })}
+                  placeholder={t('settings.amebaSeoTitlePlaceholder')}
+                  className={`w-full rounded-lg border bg-white px-3 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:border-slate-400 focus:outline-none ${
+                    articles.ameba.seoTitle.trim().length > 60
+                      ? 'border-amber-300 bg-amber-50/30'
+                      : 'border-slate-200'
+                  }`}
+                />
+              </div>
+
+              <div>
+                <span className="mb-1.5 block text-xs font-medium text-slate-600">
+                  {t('settings.publishStatusLabel')}
+                </span>
+                <div className="inline-flex rounded-lg border border-slate-200 bg-[#F7F8FA] p-0.5">
+                  {(['fill', 'draft', 'publish'] as const).map((mode) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      onClick={() => onUpdateAmeba({ publishMode: mode })}
+                      className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                        articles.ameba.publishMode === mode
+                          ? 'bg-white text-slate-900 shadow-2xs'
+                          : 'text-slate-500 hover:text-slate-800'
+                      }`}
+                    >
+                      {formatPublishModeLabel(mode, locale)}
+                    </button>
+                  ))}
+                </div>
+                <p className="mt-1.5 text-[11px] text-slate-500">
+                  {articles.ameba.publishMode === 'fill'
+                    ? t('settings.amebaPublishModeFillHint')
+                    : articles.ameba.publishMode === 'draft'
+                      ? t('settings.amebaPublishModeDraftHint')
+                      : t('settings.amebaPublishModePublishHint')}
+                </p>
               </div>
             </div>
           )}

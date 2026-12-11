@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react';
 import {
+  Code2,
   Columns2,
   Copy,
   ExternalLink,
@@ -11,6 +12,7 @@ import {
 } from 'lucide-react';
 import { PLATFORM_CONFIGS, PLATFORM_ORDER } from '../data/platforms';
 import { useI18n } from '../i18n/context';
+import { markdownToAmebaHtml } from '../lib/ameba-html';
 import {
   applyMarkdownFormat,
   extractLeadingH1,
@@ -19,6 +21,7 @@ import {
   type MarkdownFormatAction,
 } from '../lib/markdown';
 import type {
+  AmebaArticle,
   DevtoArticle,
   MediumArticle,
   PlatformArticleMap,
@@ -42,6 +45,7 @@ interface WorkspaceEditorProps {
   onUpdateDevto: (patch: Partial<DevtoArticle>) => void;
   onUpdateMedium: (patch: Partial<MediumArticle>) => void;
   onUpdateSubstack: (patch: Partial<SubstackArticle>) => void;
+  onUpdateAmeba: (patch: Partial<AmebaArticle>) => void;
   onImportMarkdown: (
     platform: PlatformId,
     parsed: ReturnType<typeof parseMarkdownFile>,
@@ -61,6 +65,7 @@ export function WorkspaceEditor({
   onUpdateDevto,
   onUpdateMedium,
   onUpdateSubstack,
+  onUpdateAmeba,
   onImportMarkdown,
   onCopyFromPlatform,
   onClearPlatform,
@@ -120,6 +125,21 @@ export function WorkspaceEditor({
     if (!leadingH1) return;
     onUpdateTitle(activePlatform, leadingH1.heading);
     onUpdateBody(activePlatform, leadingH1.strippedBody);
+  };
+
+  const handleCopyAmebaHtml = async () => {
+    const html = markdownToAmebaHtml(articles.ameba.body);
+    if (!html) return;
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(html);
+        setImportNotice(t('editor.copiedAmebaHtmlNotice'));
+        return;
+      }
+      setImportNotice(t('editor.copyAmebaHtmlFailed'));
+    } catch {
+      setImportNotice(t('editor.copyAmebaHtmlFailed'));
+    }
   };
 
   const handleFormat = (action: MarkdownFormatAction) => {
@@ -220,6 +240,19 @@ export function WorkspaceEditor({
             <span className="rounded-md bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">
               {importNotice}
             </span>
+          )}
+
+          {/* Copy Ameba HTML (Ameba platform only) */}
+          {activePlatform === 'ameba' && (
+            <button
+              type="button"
+              disabled={article.body.trim().length === 0}
+              onClick={() => void handleCopyAmebaHtml()}
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-emerald-200 bg-emerald-50/70 px-2.5 py-1.5 text-xs font-medium text-emerald-800 transition-colors hover:border-emerald-300 hover:bg-emerald-100/70 disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              <Code2 className="h-3.5 w-3.5 text-emerald-600" />
+              <span>{t('editor.copyAmebaHtml')}</span>
+            </button>
           )}
 
           {/* Import .md */}
@@ -380,6 +413,7 @@ export function WorkspaceEditor({
         onUpdateDevto={onUpdateDevto}
         onUpdateMedium={onUpdateMedium}
         onUpdateSubstack={onUpdateSubstack}
+        onUpdateAmeba={onUpdateAmeba}
       />
 
       {/* Lightweight Markdown Formatting Toolbar & Metrics */}

@@ -52,6 +52,33 @@ Body content here.`;
     expect(result.body).toBe('Body content here.');
   });
 
+  it('parses Ameba seo_title / seoTitle / search_title and hashtags frontmatter keys', () => {
+    const rawInline = `---
+title: Ameba SEO Post
+seo_title: "Ameba Search Display Title"
+hashtags: [#アメブロ, #SEO対策, ブログ運営]
+---
+
+## Section`;
+
+    const parsedInline = parseMarkdownFile(rawInline);
+    expect(parsedInline.frontmatter.title).toBe('Ameba SEO Post');
+    expect(parsedInline.frontmatter.seoTitle).toBe('Ameba Search Display Title');
+    expect(parsedInline.frontmatter.tags).toEqual(['アメブロ', 'SEO対策', 'ブログ運営']);
+
+    const rawList = `---
+search_title: Search Title Alias
+hashtags:
+  - #Markdown
+  - ＃アメブロ
+---
+Content`;
+
+    const parsedList = parseMarkdownFile(rawList);
+    expect(parsedList.frontmatter.seoTitle).toBe('Search Title Alias');
+    expect(parsedList.frontmatter.tags).toEqual(['Markdown', 'アメブロ']);
+  });
+
   it('returns empty frontmatter when none is present', () => {
     const raw = '# Plain Heading\n\nJust markdown.';
     const result = parseMarkdownFile(raw);

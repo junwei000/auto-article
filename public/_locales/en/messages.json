@@ -4,7 +4,7 @@
     "description": "Extension name shown in Chrome toolbar and extensions page."
   },
   "extDescription": {
-    "message": "Multi-platform SEO Markdown workspace for Dev.to, Medium, and Substack with pre-flight checks and batch publishing workflow.",
+    "message": "Multi-platform SEO Markdown studio for Dev.to, Medium, Substack, and Ameba Blog with real Chrome auto-fill for Ameba.",
     "description": "Short extension description shown in Chrome Web Store and chrome://extensions."
   },
   "actionTitle": {

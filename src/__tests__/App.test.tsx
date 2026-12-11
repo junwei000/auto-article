@@ -1,15 +1,21 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../App';
 import { LOCALE_META, translate, type Locale } from '../i18n';
+import { AMEBA_PUBLISH_MESSAGE_TYPE } from '../types/article';
 
 describe('Auto Article multi-platform workspace UI', () => {
   beforeEach(() => {
     window.localStorage.clear();
   });
 
-  it('maintains completely independent state across Dev.to, Medium, and Substack', async () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('maintains completely independent state across Dev.to, Medium, Substack, and Ameba', async () => {
     const user = userEvent.setup();
     render(<App publishStepDelayMs={10} initialLocale="en" />);
 
@@ -36,7 +42,15 @@ describe('Auto Article multi-platform workspace UI', () => {
     await user.type(titleInput(), 'Substack Newsletter Title');
     await user.type(bodyInput(), 'Substack reader note');
 
-    // Verify Dev.to and Medium remained untouched
+    // Switch to Ameba via sidebar card
+    await user.click(screen.getByTestId('platform-card-ameba'));
+    expect(titleInput().value).toBe('');
+    expect(bodyInput().value).toBe('');
+
+    await user.type(titleInput(), 'Ameba Blog Exclusive Title');
+    await user.type(bodyInput(), 'Ameba **markdown** body');
+
+    // Verify all 4 remained independent
     await user.click(screen.getByTestId('platform-card-devto'));
     expect(titleInput().value).toBe('Dev.to Exclusive Title');
     expect(bodyInput().value).toBe('Dev.to **exclusive** body');
@@ -44,6 +58,10 @@ describe('Auto Article multi-platform workspace UI', () => {
     await user.click(screen.getByTestId('platform-card-medium'));
     expect(titleInput().value).toBe('Medium Exclusive Title');
     expect(bodyInput().value).toBe('Medium insight paragraph');
+
+    await user.click(screen.getByTestId('platform-card-ameba'));
+    expect(titleInput().value).toBe('Ameba Blog Exclusive Title');
+    expect(bodyInput().value).toBe('Ameba **markdown** body');
   });
 
   it('renders GFM Markdown live preview safely without raw HTML injection', async () => {
@@ -182,9 +200,9 @@ Imported body.`;
     const user = userEvent.setup();
     render(<App publishStepDelayMs={15} initialLocale="en" />);
 
-    // Fill sample articles across all 3 platforms
+    // Fill sample articles across all 4 platforms
     await user.click(screen.getByRole('button', { name: /Load Samples/i }));
-    expect(screen.getByRole('button', { name: 'Publish All (3)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Publish All (4)' })).toBeInTheDocument();
 
     // Expand Dev.to SEO settings and add a 5th tag + invalid canonical URL to trigger warnings
     await user.click(screen.getByRole('button', { name: /SEO & Publishing Settings/i }));
@@ -200,9 +218,9 @@ Imported body.`;
       screen.getByText(/Dev\.to Canonical URL must start with http:\/\/ or https:\/\//i),
     ).toBeInTheDocument();
 
-    // Disable Substack via sidebar toggle (active platform should remain Dev.to)
-    const substackToggle = screen.getByRole('switch', { name: 'Disable Substack' });
-    await user.click(substackToggle);
+    // Disable Substack and Ameba via sidebar toggles (active platform remains Dev.to)
+    await user.click(screen.getByRole('switch', { name: 'Disable Substack' }));
+    await user.click(screen.getByRole('switch', { name: 'Disable Ameba' }));
     expect(screen.getByRole('heading', { level: 1, name: 'Dev.to' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Publish All (2)' })).toBeInTheDocument();
 
@@ -215,9 +233,9 @@ Imported body.`;
     await user.click(screen.getByRole('button', { name: 'Publish All (1)' }));
     const dialog = screen.getByRole('dialog');
 
-    // Explicit UI-only notice banner
+    // Explicit UI-only notice banner outside Chrome extension
     expect(
-      within(dialog).getByText(/UI-only preview mode: real platform publishing is not yet connected/),
+      within(dialog).getByText(/UI-only preview mode: running outside the Chrome extension/),
     ).toBeInTheDocument();
 
     // Medium flagged incomplete with jump button; Substack marked skipped
@@ -313,5 +331,141 @@ Imported body.`;
     expect((screen.getByLabelText(/Заголовок для Dev\.to/i) as HTMLInputElement).value).toMatch(
       /[А-Яа-яЁё]/,
     );
+  });
+
+  it('validates Ameba 10-tag limit, strips leading #, imports Ameba frontmatter, and copies safe Ameba HTML', async () => {
+    const user = userEvent.setup();
+    const writeText = vi.fn(async () => {});
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+
+    render(<App publishStepDelayMs={10} initialLocale="en" />);
+
+    await user.click(screen.getByTestId('platform-card-ameba'));
+    await user.click(screen.getByRole('button', { name: /SEO & Publishing Settings/i }));
+
+    // Import .md with Ameba seo_title and hashtags
+    const fileInput = screen.getByLabelText('Choose a Markdown file to import') as HTMLInputElement;
+    const mdContent = `---
+title: Ameba Test Article
+seo_title: Ameba Search Display Title
+hashtags: [#tag1, #tag2, #tag3, tag4, tag5, tag6, tag7, tag8, tag9, tag10, tag11]
+---
+
+## Heading
+
+Safe **body** with <script>alert(1)</script>`;
+
+    const file = new File([mdContent], 'ameba.md', { type: 'text/markdown' });
+    Object.defineProperty(file, 'text', { value: async () => mdContent });
+    fireEvent.change(fileInput, { target: { files: [file] } });
+
+    await waitFor(() => {
+      expect((screen.getByLabelText(/Article Title/i) as HTMLInputElement).value).toBe(
+        'Ameba Test Article',
+      );
+    });
+
+    // SEO title populated and 11/10 hashtag warning displayed
+    expect(
+      (screen.getByLabelText(/Search Display Title/i) as HTMLInputElement).value,
+    ).toBe('Ameba Search Display Title');
+    expect(screen.getByText('Ameba exceeds the tag limit (11/10)')).toBeInTheDocument();
+
+    // Copy Ameba HTML button converts safely and writes to clipboard
+    await user.click(screen.getByRole('button', { name: /Copy Ameba HTML/i }));
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledTimes(1);
+    });
+    const copiedHtml = (writeText.mock.calls[0] as unknown as [string])[0];
+    expect(copiedHtml).toContain('<h2>Heading</h2>');
+    expect(copiedHtml).toContain('<strong>body</strong>');
+    expect(copiedHtml).not.toContain('<script>');
+  });
+
+  it('executes real AUTO_ARTICLE_PUBLISH_AMEBA flow in Chrome extension runtime and handles errors cleanly', async () => {
+    const user = userEvent.setup();
+    const tabsUpdate = vi.fn(async () => ({}));
+    const sendMessage = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        action: 'draft_saved',
+        tabId: 42,
+        warnings: ['Optional warning from Ameba'],
+        steps: [{ step: 'submit', status: 'done' }],
+        filled: {
+          title: true,
+          bodyMethod: 'html_mode',
+          bodyTextLength: 120,
+          seoTitle: true,
+          tagsAdded: 4,
+          tagsRequested: 4,
+        },
+      })
+      .mockResolvedValueOnce({
+        ok: false,
+        code: 'NOT_LOGGED_IN',
+        tabId: 88,
+        warnings: [],
+        steps: [{ step: 'auth_check', status: 'failed' }],
+      });
+
+    vi.stubGlobal('chrome', {
+      runtime: {
+        id: 'auto-article-test-ext-id',
+        sendMessage,
+      },
+      tabs: {
+        update: tabsUpdate,
+      },
+    });
+
+    render(<App publishStepDelayMs={5} initialLocale="en" />);
+    await user.click(screen.getByRole('button', { name: /Load Samples/i }));
+
+    // Disable Dev.to, Medium, Substack so only Ameba runs
+    await user.click(screen.getByRole('switch', { name: 'Disable Dev.to' }));
+    await user.click(screen.getByRole('switch', { name: 'Disable Medium' }));
+    await user.click(screen.getByRole('switch', { name: 'Disable Substack' }));
+
+    await user.click(screen.getByRole('button', { name: 'Publish All (1)' }));
+    const dialog = screen.getByRole('dialog');
+
+    // Shows Real · Chrome Ext badge & hybrid notice
+    expect(within(dialog).getByTestId('ameba-real-badge')).toBeInTheDocument();
+    expect(within(dialog).getByText(/Chrome extension active: Ameba executes real/)).toBeInTheDocument();
+
+    // Run 1: Success draft_saved
+    await user.click(within(dialog).getByRole('button', { name: /Start Publish/i }));
+    await waitFor(() => {
+      expect(within(dialog).getByTestId('ameba-execution-result')).toBeInTheDocument();
+    });
+    expect(sendMessage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: AMEBA_PUBLISH_MESSAGE_TYPE,
+        payload: expect.objectContaining({
+          publishMode: 'draft',
+          bodyHtml: expect.stringContaining('<h2>'),
+        }),
+      }),
+    );
+    expect(within(dialog).getByText('Saved as Ameba draft')).toBeInTheDocument();
+    expect(within(dialog).getByText('Optional warning from Ameba')).toBeInTheDocument();
+
+    // Clicking Focus Ameba Tab invokes chrome.tabs.update(42, { active: true })
+    await user.click(within(dialog).getByRole('button', { name: /Focus Ameba Tab/i }));
+    expect(tabsUpdate).toHaveBeenCalledWith(42, { active: true });
+
+    // Run 2: Reset & trigger NOT_LOGGED_IN error
+    await user.click(within(dialog).getByRole('button', { name: /Reset Queue/i }));
+    await user.click(within(dialog).getByRole('button', { name: /Start Publish/i }));
+
+    await waitFor(() => {
+      expect(within(dialog).getByText(/Ameba sign-in required/)).toBeInTheDocument();
+    });
+    expect(within(dialog).getByText(/Finished with issues/)).toBeInTheDocument();
   });
 });
