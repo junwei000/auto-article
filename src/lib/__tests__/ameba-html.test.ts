@@ -177,6 +177,31 @@ describe('markdownToAmebaHtml', () => {
     }
   });
 
+  it('handles long unclosed link/image patterns in linear time (no ReDoS) while supporting parenthesized URLs', () => {
+    const longUnclosedLink = `[link](https://${'a'.repeat(5000)} `;
+    const longUnclosedImg = `![img](https://${'b'.repeat(5000)} `;
+
+    const start = performance.now();
+    const linkHtml = markdownToAmebaHtml(longUnclosedLink);
+    const imgHtml = markdownToAmebaHtml(longUnclosedImg);
+    const elapsedMs = performance.now() - start;
+
+    expect(elapsedMs).toBeLessThan(200);
+    expect(linkHtml).toBe(`<p>[link](https://${'a'.repeat(5000)}</p>`);
+    expect(imgHtml).toBe(`<p>![img](https://${'b'.repeat(5000)}</p>`);
+
+    // Parenthesized URLs (e.g. Wikipedia) and quoted titles continue to render properly
+    const wikiMd =
+      'See [TypeScript](https://en.wikipedia.org/wiki/TypeScript_(language) "TS Wiki") and ![Diagram](https://example.com/a_(1).png "fig").';
+    const wikiHtml = markdownToAmebaHtml(wikiMd);
+    expect(wikiHtml).toContain(
+      '<a href="https://en.wikipedia.org/wiki/TypeScript_(language)" target="_blank" rel="noopener noreferrer">TypeScript</a>',
+    );
+    expect(wikiHtml).toContain(
+      '<img src="https://example.com/a_(1).png" alt="Diagram" style="max-width:100%;height:auto;">',
+    );
+  });
+
   it('returns empty string for empty or whitespace-only input', () => {
     expect(markdownToAmebaHtml('')).toBe('');
     expect(markdownToAmebaHtml('   \n\t  ')).toBe('');

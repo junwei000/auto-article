@@ -58,19 +58,19 @@ export async function injectableAmebaEditorFiller(
     return rect.width > 0 || rect.height > 0;
   };
 
-  const isZeroSizedCss = (el: HTMLElement, style: CSSStyleDeclaration): boolean => {
-    const inlineW = el.style.width.trim();
-    const inlineH = el.style.height.trim();
-    const computedW = style.width.trim();
-    const computedH = style.height.trim();
-    return (
-      inlineW === '0px' ||
-      inlineH === '0px' ||
-      inlineW === '0' ||
-      inlineH === '0' ||
-      computedW === '0px' ||
-      computedH === '0px'
-    );
+  const isZeroDimension = (inlineVal: string, computedVal: string): boolean => {
+    const iVal = inlineVal.trim();
+    const cVal = computedVal.trim();
+    return iVal === '0px' || iVal === '0' || cVal === '0px';
+  };
+
+  const isZeroSizedCss = (el: HTMLElement, style: CSSStyleDeclaration): boolean =>
+    isZeroDimension(el.style.width, style.width) ||
+    isZeroDimension(el.style.height, style.height);
+
+  const isClipsOverflow = (val: string): boolean => {
+    const trimmed = val.trim();
+    return trimmed === 'hidden' || trimmed === 'clip';
   };
 
   const isVisible = (el: Element | null): el is HTMLElement => {
@@ -89,9 +89,22 @@ export async function injectableAmebaEditorFiller(
       ) {
         return false;
       }
-      if (isZeroSizedCss(node, style)) {
-        return false;
+
+      if (node === el) {
+        if (isZeroSizedCss(node, style)) {
+          return false;
+        }
+      } else {
+        const overflow = style.overflow;
+        const overflowX = style.overflowX || overflow;
+        const overflowY = style.overflowY || overflow;
+        const zeroW = isZeroDimension(node.style.width, style.width);
+        const zeroH = isZeroDimension(node.style.height, style.height);
+        if ((zeroW && isClipsOverflow(overflowX)) || (zeroH && isClipsOverflow(overflowY))) {
+          return false;
+        }
       }
+
       node = node.parentElement;
     }
 

@@ -305,6 +305,58 @@ describe('injectableAmebaEditorFiller (DOM automation)', () => {
     expect(iframeDoc.body.innerHTML).toBe('<p>Safe body</p>');
   });
 
+  it('allows visible buttons inside 0px-height overflow:visible ancestors while rejecting 0px-height overflow:hidden ancestors', async () => {
+    document.body.innerHTML = `
+      <input type="text" name="entry_title" placeholder="タイトルを入力してください" />
+      <iframe title="本文エディタ" class="cke_wysiwyg_frame"></iframe>
+      <div style="height: 0px; overflow: hidden;">
+        <button type="button" id="clipped-draft">下書き保存</button>
+      </div>
+      <div style="height: 0px; overflow: visible;">
+        <button type="button" id="floating-draft" style="position: fixed; bottom: 0;">下書き保存</button>
+      </div>
+    `;
+    const iframe = document.querySelector('iframe') as HTMLIFrameElement;
+    const iframeDoc = document.implementation.createHTMLDocument('editor');
+    Object.defineProperty(iframe, 'contentDocument', { value: iframeDoc, configurable: true });
+
+    const clippedClicked = vi.fn();
+    const floatingClicked = vi.fn();
+    document.getElementById('clipped-draft')?.addEventListener('click', clippedClicked);
+    document.getElementById('floating-draft')?.addEventListener('click', floatingClicked);
+
+    const okRes = await injectableAmebaEditorFiller({
+      title: 'Floating Bar Test',
+      bodyHtml: '<p>Body</p>',
+      seoTitle: '',
+      tags: [],
+      publishMode: 'draft',
+      editorTimeoutMs: 500,
+      postSubmitDelayMs: 0,
+    });
+
+    expect(okRes.ok).toBe(true);
+    expect(okRes.action).toBe('draft_saved');
+    expect(clippedClicked).not.toHaveBeenCalled();
+    expect(floatingClicked).toHaveBeenCalledTimes(1);
+
+    // When only the overflow:hidden 0px-height ancestor exists, the button is treated as hidden
+    document.getElementById('floating-draft')?.parentElement?.remove();
+    const hiddenRes = await injectableAmebaEditorFiller({
+      title: 'Clipped Only Test',
+      bodyHtml: '<p>Body</p>',
+      seoTitle: '',
+      tags: [],
+      publishMode: 'draft',
+      editorTimeoutMs: 500,
+      postSubmitDelayMs: 0,
+    });
+
+    expect(hiddenRes.ok).toBe(false);
+    expect(hiddenRes.code).toBe('SUBMIT_BUTTON_NOT_FOUND');
+    expect(clippedClicked).not.toHaveBeenCalled();
+  });
+
   it('does not click anchor links or partial-text buttons as draft/publish submit controls', async () => {
     document.body.innerHTML = `
       <input type="text" name="entry_title" placeholder="タイトルを入力してください" />
