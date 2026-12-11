@@ -39,6 +39,7 @@ function isValidAmebaPublishPayload(value: unknown): value is AmebaPublishPayloa
     typeof v.bodyHtml === 'string' &&
     typeof v.seoTitle === 'string' &&
     Array.isArray(v.tags) &&
+    v.tags.every((item) => typeof item === 'string') &&
     (v.publishMode === 'fill' || v.publishMode === 'draft' || v.publishMode === 'publish')
   );
 }

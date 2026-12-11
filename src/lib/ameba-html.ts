@@ -2,7 +2,10 @@
  * Deterministic, XSS-safe Markdown -> Ameba Blog clean HTML converter.
  *
  * Security guarantees:
+ * - Strips all NUL bytes and uses a single-pass inline scanner with zero sentinel placeholders,
+ *   preventing placeholder injection or attribute-breakout XSS in `alt`, `href`, or `src`.
  * - All raw HTML in Markdown input is strictly escaped (no <script>, <iframe>, on* handlers).
+ * - Image `alt` attributes are strictly plain HTML-escaped text (never recursively parsed).
  * - Links and images only allow http://, https://, and (for links) mailto: schemes.
  * - Produces clean semantic HTML compatible with Ameba's HTML表示 mode and default blog skins.
  */
@@ -62,94 +65,129 @@ export function sanitizeLinkUrl(rawUrl: string, allowMailto = true): string | nu
   }
 }
 
+const IMAGE_ANCHORED_RE =
+  /^!\[([^\]]*)\]\(((?:[^()\s]+|\([^()\s]*\))+)(?:\s+(?:"[^"]*"|'[^']*'))?\)/;
+const LINK_ANCHORED_RE =
+  /^\[([^\]]+)\]\(((?:[^()\s]+|\([^()\s]*\))+)(?:\s+(?:"[^"]*"|'[^']*'))?\)/;
+const INLINE_CODE_ANCHORED_RE = /^`([^`\n]+)`/;
+const BOLD_STAR_RE = /^\*\*([^*\n]+?)\*\*/;
+const BOLD_UNDER_RE = /^__([^_\n]+?)__(?!\w)/;
+const STRIKE_RE = /^~~([^~\n]+?)~~/;
+const ITALIC_STAR_RE = /^\*([^*\n]+?)\*/;
+const ITALIC_UNDER_RE = /^_([^_\n]+?)_(?!\w)/;
+
 /**
- * Renders inline Markdown formatting on raw (unescaped) inline text.
- * Every literal character outside generated safe tags is HTML-escaped.
+ * Single-pass inline Markdown renderer with zero sentinel tokens.
+ * - Inline code is consumed verbatim and HTML-escaped.
+ * - Image `alt` is strictly escaped plain text (never recursively tokenized).
+ * - Every non-syntax character is HTML-escaped so raw HTML tags become inert text.
  */
-function renderInline(raw: string): string {
+function renderInline(raw: string, allowLinks = true): string {
   if (!raw) return '';
+  // Strip NUL bytes defensively before scanning
+  // eslint-disable-next-line no-control-regex
+  const input = raw.replace(/\u0000/g, '');
+  let out = '';
+  let i = 0;
 
-  // Placeholder slots protect already-rendered safe HTML tokens from subsequent regex passes.
-  const tokens: string[] = [];
-  const stash = (html: string): string => {
-    const index = tokens.length;
-    tokens.push(html);
-    return `\u0000TOKEN${index}\u0000`;
-  };
+  while (i < input.length) {
+    const rest = input.slice(i);
+    const ch = input[i];
+    const prev = i > 0 ? input[i - 1] : '';
 
-  // 1. Extract inline code spans first so contents are purely escaped and never parsed as Markdown
-  let work = raw.replace(/`([^`\n]+)`/g, (_match, code: string) => {
-    return stash(`<code>${escapeHtml(code)}</code>`);
-  });
-
-  // 2. Escape all remaining raw HTML so raw tags (<script>, <iframe>, <img onerror=...>) become inert text
-  work = escapeHtml(work);
-
-  // 3. Images: ![alt](url) -> safe <img> if http/https, otherwise plain alt text
-  // Allow one level of balanced parentheses inside URLs (e.g. Wikipedia links or alert(1) payloads)
-  work = work.replace(
-    /!\[([^\]]*)\]\(((?:[^()\s]+|\([^()\s]*\))+)(?:\s+(?:&quot;[^&]*&quot;|&#39;[^&]*&#39;))?\)/g,
-    (_match, alt: string, urlEscaped: string) => {
-      const unescapedUrl = urlEscaped
-        .replace(/&amp;/g, '&')
-        .replace(/&quot;/g, '"')
-        .replace(/&#39;/g, "'");
-      const safeUrl = sanitizeLinkUrl(unescapedUrl, false);
-      if (!safeUrl) {
-        return alt;
+    // 1. Inline code: `code` (consumed first so markdown inside backticks is literal text)
+    if (ch === '`') {
+      const m = rest.match(INLINE_CODE_ANCHORED_RE);
+      if (m) {
+        out += `<code>${escapeHtml(m[1])}</code>`;
+        i += m[0].length;
+        continue;
       }
-      return stash(
-        `<img src="${escapeHtml(safeUrl)}" alt="${alt}" style="max-width:100%;height:auto;">`,
-      );
-    },
-  );
+    }
 
-  // 4. Links: [label](url) -> safe <a href="..." target="_blank" rel="noopener noreferrer">
-  work = work.replace(
-    /\[([^\]]+)\]\(((?:[^()\s]+|\([^()\s]*\))+)(?:\s+(?:&quot;[^&]*&quot;|&#39;[^&]*&#39;))?\)/g,
-    (_match, label: string, urlEscaped: string) => {
-      const unescapedUrl = urlEscaped
-        .replace(/&amp;/g, '&')
-        .replace(/&quot;/g, '"')
-        .replace(/&#39;/g, "'");
-      const safeUrl = sanitizeLinkUrl(unescapedUrl, true);
-      const formattedLabel = applyTextEmphasis(label);
-      if (!safeUrl) {
-        return formattedLabel;
+    // 2. Image: ![alt](url) — `alt` is ALWAYS plain escaped text, never parsed as Markdown/HTML
+    if (ch === '!' && input[i + 1] === '[') {
+      const m = rest.match(IMAGE_ANCHORED_RE);
+      if (m) {
+        const altEscaped = escapeHtml(m[1]);
+        const safeUrl = sanitizeLinkUrl(m[2], false);
+        if (safeUrl) {
+          out += `<img src="${escapeHtml(safeUrl)}" alt="${altEscaped}" style="max-width:100%;height:auto;">`;
+        } else {
+          out += altEscaped;
+        }
+        i += m[0].length;
+        continue;
       }
-      return stash(
-        `<a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer">${formattedLabel}</a>`,
-      );
-    },
-  );
+    }
 
-  // 5. Apply emphasis (bold, strikethrough, italic) on remaining escaped text
-  work = applyTextEmphasis(work);
+    // 3. Link: [label](url)
+    if (allowLinks && ch === '[') {
+      const m = rest.match(LINK_ANCHORED_RE);
+      if (m) {
+        const labelHtml = renderInline(m[1], false);
+        const safeUrl = sanitizeLinkUrl(m[2], true);
+        if (safeUrl) {
+          out += `<a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer">${labelHtml}</a>`;
+        } else {
+          out += labelHtml;
+        }
+        i += m[0].length;
+        continue;
+      }
+    }
 
-  // 6. Restore stashed HTML tokens (iterate to handle nested stashes if any)
-  let restored = work;
-  for (let pass = 0; pass < 3; pass += 1) {
-    // eslint-disable-next-line no-control-regex
-    const next = restored.replace(/\u0000TOKEN(\d+)\u0000/g, (_m, idx: string) => {
-      return tokens[Number(idx)] ?? '';
-    });
-    if (next === restored) break;
-    restored = next;
+    // 4. Bold: **text** or __text__ (respecting word boundaries for __)
+    if (ch === '*' && input[i + 1] === '*') {
+      const m = rest.match(BOLD_STAR_RE);
+      if (m) {
+        out += `<strong>${renderInline(m[1], allowLinks)}</strong>`;
+        i += m[0].length;
+        continue;
+      }
+    }
+    if (ch === '_' && input[i + 1] === '_' && !/\w/.test(prev)) {
+      const m = rest.match(BOLD_UNDER_RE);
+      if (m) {
+        out += `<strong>${renderInline(m[1], allowLinks)}</strong>`;
+        i += m[0].length;
+        continue;
+      }
+    }
+
+    // 5. Strikethrough: ~~text~~
+    if (ch === '~' && input[i + 1] === '~') {
+      const m = rest.match(STRIKE_RE);
+      if (m) {
+        out += `<s>${renderInline(m[1], allowLinks)}</s>`;
+        i += m[0].length;
+        continue;
+      }
+    }
+
+    // 6. Italic: *text* or _text_ (avoiding snake_case words)
+    if (ch === '*') {
+      const m = rest.match(ITALIC_STAR_RE);
+      if (m) {
+        out += `<em>${renderInline(m[1], allowLinks)}</em>`;
+        i += m[0].length;
+        continue;
+      }
+    }
+    if (ch === '_' && !/\w/.test(prev)) {
+      const m = rest.match(ITALIC_UNDER_RE);
+      if (m) {
+        out += `<em>${renderInline(m[1], allowLinks)}</em>`;
+        i += m[0].length;
+        continue;
+      }
+    }
+
+    // 7. Plain character (strictly HTML-escaped)
+    out += HTML_ESCAPE_MAP[ch] ?? ch;
+    i += 1;
   }
 
-  return restored;
-}
-
-function applyTextEmphasis(escapedText: string): string {
-  let out = escapedText;
-  // Bold: **text** or __text__
-  out = out.replace(/\*\*([^*\n]+?)\*\*/g, '<strong>$1</strong>');
-  out = out.replace(/(^|[^\w])__([^_\n]+?)__(?!\w)/g, '$1<strong>$2</strong>');
-  // Strikethrough: ~~text~~
-  out = out.replace(/~~([^~\n]+?)~~/g, '<s>$1</s>');
-  // Italic: *text* or _text_ (avoiding snake_case words)
-  out = out.replace(/\*([^*\n]+?)\*/g, '<em>$1</em>');
-  out = out.replace(/(^|[^\w])_([^_\n]+?)_(?!\w)/g, '$1<em>$2</em>');
   return out;
 }
 
@@ -230,7 +268,8 @@ function renderParagraphLines(paragraphLines: string[]): string {
  * Converts Markdown (GFM subset) to clean, XSS-safe HTML tailored for Ameba Blog's HTML表示 editor.
  */
 export function markdownToAmebaHtml(markdown: string): string {
-  const normalized = markdown.replace(/\r\n?/g, '\n').trim();
+  // eslint-disable-next-line no-control-regex
+  const normalized = markdown.replace(/\u0000/g, '').replace(/\r\n?/g, '\n').trim();
   if (!normalized) return '';
 
   const lines = normalized.split('\n');
@@ -266,7 +305,8 @@ export function markdownToAmebaHtml(markdown: string): string {
     }
 
     // 2. Headings (# / ## -> h2, ### -> h3, ####+ -> h4)
-    const headingMatch = line.match(/^\s{0,3}(#{1,6})\s+(.+?)\s*#*\s*$/);
+    // Follow CommonMark: only strip closing `#` sequences preceded by whitespace
+    const headingMatch = line.match(/^\s{0,3}(#{1,6})\s+(.+?)(?:\s+#+)?\s*$/);
     if (headingMatch) {
       const level = headingMatch[1].length;
       const tag = level <= 2 ? 'h2' : level === 3 ? 'h3' : 'h4';

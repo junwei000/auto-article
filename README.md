@@ -142,7 +142,7 @@ Auto Article ships with full compile-time-verified UI internationalization and C
 ## FAQ
 
 ### Why does each platform require its own independent draft?
-Search engines can dilute rankings when verbatim copies appear across multiple domains, and every community expects a different voice—Dev.to readers want runnable code and benchmarks, Medium readers want structured narrative takeaways, and Substack subscribers expect personal newsletter context. Keeping drafts independent lets you adapt each version intentionally while managing them in one place.
+Search engines can dilute rankings when verbatim copies appear across multiple domains, and every community expects a different voice—Dev.to readers want runnable code and benchmarks, Medium readers want structured narrative takeaways, Substack subscribers expect personal newsletter context, and Ameba Blog readers prefer scannable mobile-friendly Japanese/bilingual formatting with clean HTML and hashtags. Keeping drafts independent lets you adapt each version intentionally while managing them in one place.
 
 ### Where are my drafts and language preference stored?
 Everything stays **100% local** in your browser. Inside the Chrome extension, drafts and locale preferences are stored in `chrome.storage.local`. In local preview mode (`npm run dev`), they fall back to `window.localStorage`. Auto Article does not send your articles, metadata, or telemetry to any external server.

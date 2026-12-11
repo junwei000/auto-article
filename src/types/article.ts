@@ -102,6 +102,7 @@ export interface AmebaPublishPayload {
 export type AmebaPublishErrorCode =
   | 'NOT_LOGGED_IN'
   | 'CAPTCHA_DETECTED'
+  | 'CAPTCHA_REQUIRED'
   | 'EDITOR_TIMEOUT'
   | 'BODY_FILL_FAILED'
   | 'SUBMIT_BUTTON_NOT_FOUND'

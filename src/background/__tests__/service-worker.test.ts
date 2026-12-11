@@ -187,5 +187,25 @@ describe('background service worker handleRuntimeMessage', () => {
     expect(sendResponse).toHaveBeenCalledWith(
       expect.objectContaining({ ok: false, code: 'UNEXPECTED_ERROR' }),
     );
+
+    // Reject payloads whose tags array contains non-string elements
+    const sendResponseNonStringTags = vi.fn();
+    handleRuntimeMessage(
+      {
+        type: AMEBA_PUBLISH_MESSAGE_TYPE,
+        payload: {
+          title: 'Hello',
+          bodyHtml: '<p>Body</p>',
+          seoTitle: '',
+          tags: ['valid', 123, null],
+          publishMode: 'draft',
+        },
+      },
+      {} as chrome.runtime.MessageSender,
+      sendResponseNonStringTags,
+    );
+    expect(sendResponseNonStringTags).toHaveBeenCalledWith(
+      expect.objectContaining({ ok: false, code: 'UNEXPECTED_ERROR' }),
+    );
   });
 });

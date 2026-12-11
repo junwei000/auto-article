@@ -57,6 +57,7 @@ const STEP_LABEL_KEYS: Record<PublishStepState, TranslationKey> = {
 const AMEBA_ERROR_KEYS: Record<AmebaPublishErrorCode, TranslationKey> = {
   NOT_LOGGED_IN: 'publishModal.amebaError.NOT_LOGGED_IN',
   CAPTCHA_DETECTED: 'publishModal.amebaError.CAPTCHA_DETECTED',
+  CAPTCHA_REQUIRED: 'publishModal.amebaError.CAPTCHA_DETECTED',
   EDITOR_TIMEOUT: 'publishModal.amebaError.EDITOR_TIMEOUT',
   BODY_FILL_FAILED: 'publishModal.amebaError.BODY_FILL_FAILED',
   SUBMIT_BUTTON_NOT_FOUND: 'publishModal.amebaError.SUBMIT_BUTTON_NOT_FOUND',

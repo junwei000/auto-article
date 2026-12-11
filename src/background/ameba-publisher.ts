@@ -52,11 +52,52 @@ export async function injectableAmebaEditorFiller(
       window.setTimeout(resolve, ms);
     });
 
+  const hasRealLayoutEngine = (): boolean => {
+    if (!document.body || typeof document.body.getBoundingClientRect !== 'function') return false;
+    const rect = document.body.getBoundingClientRect();
+    return rect.width > 0 || rect.height > 0;
+  };
+
+  const isZeroSizedCss = (el: HTMLElement, style: CSSStyleDeclaration): boolean => {
+    const inlineW = el.style.width.trim();
+    const inlineH = el.style.height.trim();
+    const computedW = style.width.trim();
+    const computedH = style.height.trim();
+    return (
+      inlineW === '0px' ||
+      inlineH === '0px' ||
+      inlineW === '0' ||
+      inlineH === '0' ||
+      computedW === '0px' ||
+      computedH === '0px'
+    );
+  };
+
   const isVisible = (el: Element | null): el is HTMLElement => {
     if (!el || !(el instanceof HTMLElement)) return false;
-    if (el.hidden) return false;
-    const style = window.getComputedStyle(el);
-    if (style.display === 'none' || style.visibility === 'hidden') return false;
+
+    let node: HTMLElement | null = el;
+    while (node) {
+      if (node.hidden) return false;
+      if (node.getAttribute('aria-hidden') === 'true') return false;
+      const style = window.getComputedStyle(node);
+      if (
+        style.display === 'none' ||
+        style.visibility === 'hidden' ||
+        style.visibility === 'collapse' ||
+        style.opacity === '0'
+      ) {
+        return false;
+      }
+      if (isZeroSizedCss(node, style)) {
+        return false;
+      }
+      node = node.parentElement;
+    }
+
+    if (hasRealLayoutEngine() && typeof el.getClientRects === 'function') {
+      if (el.getClientRects().length === 0) return false;
+    }
     return true;
   };
 
@@ -135,6 +176,28 @@ export async function injectableAmebaEditorFiller(
     return null;
   };
 
+  const findSubmitButtonByExactText = (patterns: string[]): HTMLElement | null => {
+    // Strictly exclude <a> anchor links and only accept exact trimmed button labels
+    const candidates = Array.from(
+      document.querySelectorAll('button, input[type="button"], input[type="submit"], [role="button"]'),
+    );
+    for (const pattern of patterns) {
+      for (const el of candidates) {
+        if (!isVisible(el)) continue;
+        if (el.tagName.toLowerCase() === 'a') continue;
+        if ((el as HTMLButtonElement).disabled || el.getAttribute('aria-disabled') === 'true') {
+          continue;
+        }
+        const label =
+          el instanceof HTMLInputElement
+            ? normalizeText(el.value)
+            : normalizeText(el.textContent);
+        if (label === pattern) return el;
+      }
+    }
+    return null;
+  };
+
   const dismissPromoTipDialog = (): boolean => {
     const dialogs = Array.from(
       document.querySelectorAll('[role="dialog"], dialog, [class*="modal"], [class*="Modal"], [class*="dialog"], [class*="Dialog"]'),
@@ -168,9 +231,10 @@ export async function injectableAmebaEditorFiller(
       'input[id*="entry_title"]',
     ];
     for (const sel of selectors) {
-      const el = document.querySelector(sel);
-      if (el instanceof HTMLInputElement && isVisible(el)) {
-        return el;
+      for (const el of Array.from(document.querySelectorAll(sel))) {
+        if (el instanceof HTMLInputElement && isVisible(el)) {
+          return el;
+        }
       }
     }
     return null;
@@ -183,9 +247,10 @@ export async function injectableAmebaEditorFiller(
       'iframe[class*="wysiwyg"]',
     ];
     for (const sel of selectors) {
-      const el = document.querySelector(sel);
-      if (el instanceof HTMLIFrameElement && isVisible(el)) {
-        return el;
+      for (const el of Array.from(document.querySelectorAll(sel))) {
+        if (el instanceof HTMLIFrameElement && isVisible(el)) {
+          return el;
+        }
       }
     }
     return null;
@@ -195,19 +260,29 @@ export async function injectableAmebaEditorFiller(
     const preferredSelectors = [
       'textarea.cke_source',
       'textarea[name="entry_text"]',
+      'textarea[name*="entry_text"]',
       'textarea[placeholder*="HTML"]',
+      'textarea[aria-label*="HTML"]',
+      'textarea[aria-label*="本文"]',
       '[class*="html"] textarea',
       '[class*="Html"] textarea',
       '[class*="editor"] textarea',
       '[class*="Editor"] textarea',
-      'textarea',
+      '[data-testid*="editor"] textarea',
+      '[id*="editor"] textarea',
     ];
     for (const sel of preferredSelectors) {
       const candidates = Array.from(document.querySelectorAll(sel));
       for (const el of candidates) {
         if (!(el instanceof HTMLTextAreaElement)) continue;
-        if (!isVisible(el)) continue;
+        if (el.closest('.CodeMirror')) continue;
+        if (el.getAttribute('aria-hidden') === 'true') continue;
         if (el.readOnly || el.disabled) continue;
+        if (!isVisible(el)) continue;
+        const style = window.getComputedStyle(el);
+        const w = el.style.width.trim() || style.width.trim();
+        const h = el.style.height.trim() || style.height.trim();
+        if (w === '0px' || h === '0px' || w === '1px' || h === '1px') continue;
         return el;
       }
     }
@@ -460,8 +535,9 @@ export async function injectableAmebaEditorFiller(
           'input[name*="seo_title"]',
         ];
         for (const sel of selectors) {
-          const el = document.querySelector(sel);
-          if (el instanceof HTMLInputElement && isVisible(el)) return el;
+          for (const el of Array.from(document.querySelectorAll(sel))) {
+            if (el instanceof HTMLInputElement && isVisible(el)) return el;
+          }
         }
         return null;
       };
@@ -498,8 +574,9 @@ export async function injectableAmebaEditorFiller(
           'input[name*="hashtag"]',
         ];
         for (const sel of selectors) {
-          const el = document.querySelector(sel);
-          if (el instanceof HTMLInputElement && isVisible(el)) return el;
+          for (const el of Array.from(document.querySelectorAll(sel))) {
+            if (el instanceof HTMLInputElement && isVisible(el)) return el;
+          }
         }
         return null;
       };
@@ -586,7 +663,7 @@ export async function injectableAmebaEditorFiller(
     }
 
     if (args.publishMode === 'draft') {
-      const draftBtn = findClickableByText(['下書き保存']);
+      const draftBtn = findSubmitButtonByExactText(['下書き保存']);
       if (!draftBtn) {
         steps.push({ step: 'submit', status: 'failed', detail: 'Draft button not found' });
         return {
@@ -603,6 +680,30 @@ export async function injectableAmebaEditorFiller(
       if (postSubmitDelayMs > 0) {
         await sleep(postSubmitDelayMs);
       }
+      if (isLoginUrl(window.location.href)) {
+        steps.push({ step: 'submit', status: 'failed', detail: 'Redirected to login after draft click' });
+        return {
+          ok: false,
+          code: 'NOT_LOGGED_IN',
+          message: 'Redirected to Ameba login page after clicking "下書き保存". Please sign in and retry.',
+          url: window.location.href,
+          warnings,
+          steps,
+          filled,
+        };
+      }
+      if (hasCaptchaGate()) {
+        steps.push({ step: 'submit', status: 'failed', detail: 'CAPTCHA required after draft click' });
+        return {
+          ok: false,
+          code: 'CAPTCHA_REQUIRED',
+          message: 'CAPTCHA verification required after clicking "下書き保存". Complete it manually in the opened tab.',
+          url: window.location.href,
+          warnings,
+          steps,
+          filled,
+        };
+      }
       steps.push({ step: 'submit', status: 'done', detail: 'draft_saved' });
       return {
         ok: true,
@@ -615,7 +716,7 @@ export async function injectableAmebaEditorFiller(
     }
 
     // publishMode === 'publish'
-    const publishBtn = findClickableByText(['投稿する', '全員に公開']);
+    const publishBtn = findSubmitButtonByExactText(['投稿する', '全員に公開']);
     if (!publishBtn) {
       steps.push({ step: 'submit', status: 'failed', detail: 'Publish button not found' });
       return {
@@ -631,6 +732,30 @@ export async function injectableAmebaEditorFiller(
     publishBtn.click();
     if (postSubmitDelayMs > 0) {
       await sleep(postSubmitDelayMs);
+    }
+    if (isLoginUrl(window.location.href)) {
+      steps.push({ step: 'submit', status: 'failed', detail: 'Redirected to login after publish click' });
+      return {
+        ok: false,
+        code: 'NOT_LOGGED_IN',
+        message: 'Redirected to Ameba login page after clicking "投稿する". Please sign in and retry.',
+        url: window.location.href,
+        warnings,
+        steps,
+        filled,
+      };
+    }
+    if (hasCaptchaGate()) {
+      steps.push({ step: 'submit', status: 'failed', detail: 'CAPTCHA required after publish click' });
+      return {
+        ok: false,
+        code: 'CAPTCHA_REQUIRED',
+        message: 'CAPTCHA verification required after clicking "投稿する". Complete it manually in the opened tab.',
+        url: window.location.href,
+        warnings,
+        steps,
+        filled,
+      };
     }
     steps.push({ step: 'submit', status: 'done', detail: 'published' });
     return {
@@ -729,6 +854,21 @@ export function waitForTabComplete(
     chrome.tabs.onUpdated.addListener(handleUpdated);
     if (chrome.tabs.onRemoved?.addListener) {
       chrome.tabs.onRemoved.addListener(handleRemoved);
+    }
+
+    // Close the race window if the tab finished loading between tabs.create() and addListener()
+    if (typeof chrome.tabs?.get === 'function') {
+      void Promise.resolve(chrome.tabs.get(tabId))
+        .then((currentTab) => {
+          if (currentTab?.status === 'complete' && !settled) {
+            settled = true;
+            cleanup();
+            resolve();
+          }
+        })
+        .catch(() => {
+          // Ignore transient get errors and continue waiting on tab events / timeout
+        });
     }
   });
 }

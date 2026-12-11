@@ -256,6 +256,127 @@ describe('injectableAmebaEditorFiller (DOM automation)', () => {
     expect(res.ok).toBe(false);
     expect(res.code).toBe('CAPTCHA_DETECTED');
   });
+
+  it('ignores inputs inside hidden/display:none ancestors and never fills .CodeMirror or unrelated textareas', async () => {
+    document.body.innerHTML = `
+      <div style="display: none">
+        <input type="text" name="entry_title" placeholder="タイトルを入力してください" id="hidden-title" />
+        <textarea class="cke_source" id="hidden-source"></textarea>
+      </div>
+      <div hidden>
+        <input type="text" name="entry_title" placeholder="タイトルを入力してください" id="attr-hidden-title" />
+      </div>
+      <input type="text" name="entry_title" placeholder="タイトルを入力してください" id="visible-title" />
+      <div class="CodeMirror">
+        <textarea id="cm-hidden-ta"></textarea>
+      </div>
+      <textarea id="unrelated-feedback-ta" placeholder="ご意見"></textarea>
+      <iframe title="本文エディタ" class="cke_wysiwyg_frame"></iframe>
+    `;
+
+    const iframe = document.querySelector('iframe') as HTMLIFrameElement;
+    const iframeDoc = document.implementation.createHTMLDocument('editor');
+    Object.defineProperty(iframe, 'contentDocument', {
+      value: iframeDoc,
+      configurable: true,
+    });
+
+    const res = await injectableAmebaEditorFiller({
+      title: 'Visible Only Title',
+      bodyHtml: '<p>Safe body</p>',
+      seoTitle: '',
+      tags: [],
+      publishMode: 'fill',
+      editorTimeoutMs: 500,
+      tagDelayMs: 0,
+      postSubmitDelayMs: 0,
+    });
+
+    expect(res.ok).toBe(true);
+    expect(res.filled?.bodyMethod).toBe('iframe_fallback');
+    expect((document.getElementById('hidden-title') as HTMLInputElement).value).toBe('');
+    expect((document.getElementById('attr-hidden-title') as HTMLInputElement).value).toBe('');
+    expect((document.getElementById('visible-title') as HTMLInputElement).value).toBe(
+      'Visible Only Title',
+    );
+    expect((document.getElementById('hidden-source') as HTMLTextAreaElement).value).toBe('');
+    expect((document.getElementById('cm-hidden-ta') as HTMLTextAreaElement).value).toBe('');
+    expect((document.getElementById('unrelated-feedback-ta') as HTMLTextAreaElement).value).toBe('');
+    expect(iframeDoc.body.innerHTML).toBe('<p>Safe body</p>');
+  });
+
+  it('does not click anchor links or partial-text buttons as draft/publish submit controls', async () => {
+    document.body.innerHTML = `
+      <input type="text" name="entry_title" placeholder="タイトルを入力してください" />
+      <iframe title="本文エディタ" class="cke_wysiwyg_frame"></iframe>
+      <a href="/help" id="help-link">下書き保存</a>
+      <button type="button" id="partial-btn">下書き保存について</button>
+    `;
+    const iframe = document.querySelector('iframe') as HTMLIFrameElement;
+    const iframeDoc = document.implementation.createHTMLDocument('editor');
+    Object.defineProperty(iframe, 'contentDocument', { value: iframeDoc, configurable: true });
+
+    const helpClicked = vi.fn();
+    const partialClicked = vi.fn();
+    document.getElementById('help-link')?.addEventListener('click', helpClicked);
+    document.getElementById('partial-btn')?.addEventListener('click', partialClicked);
+
+    const res = await injectableAmebaEditorFiller({
+      title: 'Strict Submit Test',
+      bodyHtml: '<p>Body</p>',
+      seoTitle: '',
+      tags: [],
+      publishMode: 'draft',
+      editorTimeoutMs: 500,
+      postSubmitDelayMs: 0,
+    });
+
+    expect(res.ok).toBe(false);
+    expect(res.code).toBe('SUBMIT_BUTTON_NOT_FOUND');
+    expect(helpClicked).not.toHaveBeenCalled();
+    expect(partialClicked).not.toHaveBeenCalled();
+  });
+
+  it('re-checks login redirect and CAPTCHA after clicking draft or publish', async () => {
+    // Case 1: Login redirect triggered on draft click
+    mountStandardAmebaDom();
+    document.getElementById('btn-draft')?.addEventListener('click', () => {
+      setWindowHref('https://auth.user.ameba.jp/signin?from=draft');
+    });
+
+    const loginRes = await injectableAmebaEditorFiller({
+      title: 'Post-submit auth',
+      bodyHtml: '<p>Body</p>',
+      seoTitle: '',
+      tags: [],
+      publishMode: 'draft',
+      editorTimeoutMs: 500,
+      postSubmitDelayMs: 0,
+    });
+    expect(loginRes.ok).toBe(false);
+    expect(loginRes.code).toBe('NOT_LOGGED_IN');
+
+    // Case 2: CAPTCHA triggered on publish click
+    setWindowHref(AMEBA_EDITOR_URL);
+    mountStandardAmebaDom();
+    document.getElementById('btn-publish')?.addEventListener('click', () => {
+      const captcha = document.createElement('div');
+      captcha.className = 'g-recaptcha';
+      document.body.appendChild(captcha);
+    });
+
+    const captchaRes = await injectableAmebaEditorFiller({
+      title: 'Post-submit captcha',
+      bodyHtml: '<p>Body</p>',
+      seoTitle: '',
+      tags: [],
+      publishMode: 'publish',
+      editorTimeoutMs: 500,
+      postSubmitDelayMs: 0,
+    });
+    expect(captchaRes.ok).toBe(false);
+    expect(captchaRes.code).toBe('CAPTCHA_REQUIRED');
+  });
 });
 
 describe('publishToAmebaTab (service worker orchestration)', () => {
@@ -405,6 +526,59 @@ describe('publishToAmebaTab (service worker orchestration)', () => {
     expect(res.code).toBe('TAB_LOAD_TIMEOUT');
     expect(res.tabId).toBe(55);
     expect(removeUpdatedListener).toHaveBeenCalledTimes(1);
+  });
+
+  it('resolves immediately via chrome.tabs.get when tab finishes loading before onUpdated listener registers', async () => {
+    const removeUpdatedListener = vi.fn();
+    const removeRemovedListener = vi.fn();
+    const tabsGet = vi.fn(async () => ({ id: 88, status: 'complete' }));
+    const executeScript = vi.fn(async () => [
+      {
+        result: {
+          ok: true,
+          action: 'filled',
+          warnings: [],
+          steps: [{ step: 'submit', status: 'done' }],
+        },
+      },
+    ]);
+
+    vi.stubGlobal('chrome', {
+      tabs: {
+        create: vi.fn(async () => ({ id: 88, status: 'loading' })),
+        get: tabsGet,
+        onUpdated: {
+          addListener: vi.fn(),
+          removeListener: removeUpdatedListener,
+        },
+        onRemoved: {
+          addListener: vi.fn(),
+          removeListener: removeRemovedListener,
+        },
+      },
+      scripting: {
+        executeScript,
+      },
+    });
+
+    const res = await publishToAmebaTab(
+      {
+        title: 'Fast Tab',
+        bodyHtml: '<p>Body</p>',
+        seoTitle: '',
+        tags: [],
+        publishMode: 'fill',
+      },
+      { tabLoadTimeoutMs: 5000 },
+    );
+
+    expect(tabsGet).toHaveBeenCalledWith(88);
+    expect(removeUpdatedListener).toHaveBeenCalledTimes(1);
+    expect(removeRemovedListener).toHaveBeenCalledTimes(1);
+    expect(executeScript).toHaveBeenCalledTimes(1);
+    expect(res.ok).toBe(true);
+    expect(res.action).toBe('filled');
+    expect(res.tabId).toBe(88);
   });
 
   it('normalizes, deduplicates, and caps hashtags at 10', () => {

@@ -26,6 +26,12 @@ describe('markdownToAmebaHtml', () => {
     expect(html).not.toContain('<h1>');
   });
 
+  it('preserves trailing # in headings like ## C# while trimming CommonMark closing hashes', () => {
+    const md = ['## C#', '', '## Title ##', '', '## C# ###', '', '### F#'].join('\n');
+    const html = markdownToAmebaHtml(md);
+    expect(html).toBe('<h2>C#</h2>\n<h2>Title</h2>\n<h2>C#</h2>\n<h3>F#</h3>');
+  });
+
   it('converts paragraphs, soft line breaks, and inline emphasis without breaking snake_case', () => {
     const md = [
       'Line one with **bold**, *italic*, ~~strike~~, and `const x = 1`.',
@@ -136,6 +142,39 @@ describe('markdownToAmebaHtml', () => {
     expect(html).toContain('&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;');
     expect(html).toContain('&lt;iframe src=&quot;https://evil.example/embed&quot;&gt;&lt;/iframe&gt;');
     expect(html).toContain('<p>Click JS<br>Click Data<br>Click VB<br>Bad Img</p>');
+  });
+
+  it('prevents sentinel/NUL-byte placeholder injection in img alt attributes and preserves literal backticks in alt', () => {
+    const attackPayload =
+      '![](https://a.com/onerror=alert(1)//) ![\u0000TOKEN0\u0000](https://b.com/y)';
+    const codeInAlt = '![`code`](https://a.com/x.png) and `![not-img](https://a.com/z.png)`';
+
+    const parser = new DOMParser();
+
+    const attackHtml = markdownToAmebaHtml(attackPayload);
+    const attackDoc = parser.parseFromString(attackHtml, 'text/html');
+    const attackImgs = Array.from(attackDoc.querySelectorAll('img'));
+    expect(attackImgs).toHaveLength(2);
+    expect(attackImgs[0].getAttribute('alt')).toBe('');
+    expect(attackImgs[1].getAttribute('alt')).toBe('TOKEN0');
+    for (const el of Array.from(attackDoc.body.querySelectorAll('*'))) {
+      for (const attr of Array.from(el.attributes)) {
+        expect(attr.name.toLowerCase().startsWith('on')).toBe(false);
+      }
+    }
+
+    const altHtml = markdownToAmebaHtml(codeInAlt);
+    const altDoc = parser.parseFromString(altHtml, 'text/html');
+    const imgs = Array.from(altDoc.querySelectorAll('img'));
+    expect(imgs).toHaveLength(1);
+    expect(imgs[0].getAttribute('src')).toBe('https://a.com/x.png');
+    expect(imgs[0].getAttribute('alt')).toBe('`code`');
+    expect(altDoc.querySelector('code')?.textContent).toBe('![not-img](https://a.com/z.png)');
+    for (const el of Array.from(altDoc.body.querySelectorAll('*'))) {
+      for (const attr of Array.from(el.attributes)) {
+        expect(attr.name.toLowerCase().startsWith('on')).toBe(false);
+      }
+    }
   });
 
   it('returns empty string for empty or whitespace-only input', () => {

@@ -62,7 +62,7 @@ Vite が出力する URL（既定 `http://localhost:5173`）を開いてくだ�
 
 ### Step 1：外部 AI ツールで媒体別 SEO Markdown 原稿を用意する
 
-普段使っている AI ツールで、Dev.to・Medium・Substack それぞれに最適化した Markdown 原稿を作成します。Auto Article は YAML Frontmatter 付き `.md` の自動解析に対応しています。以下のテンプレートをそのまま流用できます：
+普段使っている AI ツールで、Dev.to・Medium・Substack・Ameba それぞれに最適化した Markdown 原稿を作成します。Auto Article は YAML Frontmatter 付き `.md` の自動解析に対応しています。以下のテンプレートをそのまま流用できます：
 
 ```markdown
 ---
@@ -141,7 +141,7 @@ series: Developer SEO Architecture
 ## よくある質問（FAQ）
 
 ### なぜプラットフォームごとに別の原稿を入力する設計なのですか？
-完全に同一の文章を複数サイトへ転載すると検索評価が分散しやすく、さらに読者の期待も異なります（Dev.to はコードと実装手順、Medium は構造化された考察、Substack は購読者との継続的な対話）。媒体別に独立管理することで、重複ペナルティを避けながら成果の高い配信フローを作れます。
+完全に同一の文章を複数サイトへ転載すると検索評価が分散しやすく、さらに読者の期待も異なります（Dev.to はコードと実装手順、Medium は構造化された考察、Substack は購読者との継続的な対話、Ameba はモバイルで見やすい HTML 構成とハッシュタグ）。媒体別に独立管理することで、重複ペナルティを避けながら成果の高い配信フローを作れます。
 
 ### 下書きデータや言語設定はどこに保存されますか？
 すべて**ブラウザのローカルのみ**に保存されます。Chrome 拡張実行時は `chrome.storage.local`、ローカル開発プレビュー（`npm run dev`）では `window.localStorage` を使用し、外部サーバーへ記事やテレメトリを送信することはありません。
