@@ -1,3 +1,6 @@
+import { AMEBA_PUBLISH_MESSAGE_TYPE, type AmebaPublishPayload, type AmebaPublishResult } from '../types/article';
+import { publishToAmebaTab } from './ameba-publisher';
+
 const WORKSPACE_PATH = 'index.html';
 
 export async function openOrFocusWorkspace(): Promise<void> {
@@ -28,8 +31,63 @@ export async function openOrFocusWorkspace(): Promise<void> {
   await chrome.tabs.create({ url: workspaceUrl });
 }
 
+function isValidAmebaPublishPayload(value: unknown): value is AmebaPublishPayload {
+  if (!value || typeof value !== 'object') return false;
+  const v = value as Record<string, unknown>;
+  return (
+    typeof v.title === 'string' &&
+    typeof v.bodyHtml === 'string' &&
+    typeof v.seoTitle === 'string' &&
+    Array.isArray(v.tags) &&
+    v.tags.every((item) => typeof item === 'string') &&
+    (v.publishMode === 'fill' || v.publishMode === 'draft' || v.publishMode === 'publish')
+  );
+}
+
+export function handleRuntimeMessage(
+  message: unknown,
+  _sender: chrome.runtime.MessageSender,
+  sendResponse: (response: AmebaPublishResult) => void,
+): boolean | void {
+  if (!message || typeof message !== 'object') return;
+  const msg = message as { type?: unknown; payload?: unknown };
+  if (msg.type !== AMEBA_PUBLISH_MESSAGE_TYPE) return;
+
+  if (!isValidAmebaPublishPayload(msg.payload)) {
+    sendResponse({
+      ok: false,
+      code: 'UNEXPECTED_ERROR',
+      message: 'Invalid Ameba publish payload.',
+      warnings: [],
+      steps: [{ step: 'validate_payload', status: 'failed', detail: 'Invalid payload shape' }],
+    });
+    return;
+  }
+
+  void publishToAmebaTab(msg.payload)
+    .then((result) => {
+      sendResponse(result);
+    })
+    .catch((err: unknown) => {
+      const detail = err instanceof Error ? err.message : String(err);
+      sendResponse({
+        ok: false,
+        code: 'UNEXPECTED_ERROR',
+        message: detail,
+        warnings: [],
+        steps: [{ step: 'unexpected', status: 'failed', detail }],
+      });
+    });
+
+  return true;
+}
+
 if (typeof chrome !== 'undefined' && chrome.action?.onClicked) {
   chrome.action.onClicked.addListener(() => {
     void openOrFocusWorkspace();
   });
+}
+
+if (typeof chrome !== 'undefined' && chrome.runtime?.onMessage) {
+  chrome.runtime.onMessage.addListener(handleRuntimeMessage);
 }

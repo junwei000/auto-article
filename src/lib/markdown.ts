@@ -1,6 +1,7 @@
 export interface ParsedFrontmatter {
   title?: string;
   subtitle?: string;
+  seoTitle?: string;
   tags?: string[];
   canonicalUrl?: string;
   coverImageUrl?: string;
@@ -60,7 +61,7 @@ export function parseMarkdownFile(raw: string): ParsedMarkdownFile {
   const frontmatter: ParsedFrontmatter = {};
   const lines = yamlBlock.split('\n');
 
-  let collectingTagsList = false;
+  let collectingTagsList: 'tags' | 'hashtags' | null = null;
   const collectedTags: string[] = [];
 
   for (const line of lines) {
@@ -72,11 +73,13 @@ export function parseMarkdownFile(raw: string): ParsedMarkdownFile {
     if (collectingTagsList) {
       const listMatch = line.match(/^\s*-\s+(.+)$/);
       if (listMatch) {
-        const tag = unquoteYamlString(listMatch[1]);
+        const rawTag = unquoteYamlString(listMatch[1]);
+        const tag =
+          collectingTagsList === 'hashtags' ? rawTag.replace(/^[#＃]+/, '').trim() : rawTag;
         if (tag) collectedTags.push(tag);
         continue;
       }
-      collectingTagsList = false;
+      collectingTagsList = null;
     }
 
     const kvMatch = line.match(/^([A-Za-z0-9_-]+)\s*:\s*(.*)$/);
@@ -91,12 +94,19 @@ export function parseMarkdownFile(raw: string): ParsedMarkdownFile {
     } else if (key === 'subtitle' || key === 'description') {
       const val = unquoteYamlString(rawValue);
       if (val && !frontmatter.subtitle) frontmatter.subtitle = val;
-    } else if (key === 'tags') {
+    } else if (key === 'seo_title' || key === 'seotitle' || key === 'search_title') {
+      const val = unquoteYamlString(rawValue);
+      if (val) frontmatter.seoTitle = val;
+    } else if (key === 'tags' || key === 'hashtags') {
       if (!rawValue) {
-        collectingTagsList = true;
+        collectingTagsList = key;
       } else {
-        const tags = parseInlineTags(rawValue);
-        if (tags.length > 0) frontmatter.tags = tags;
+        const tags = parseInlineTags(rawValue)
+          .map((item) => (key === 'hashtags' ? item.replace(/^[#＃]+/, '').trim() : item))
+          .filter(Boolean);
+        if (tags.length > 0 && (!frontmatter.tags || key === 'tags')) {
+          frontmatter.tags = tags;
+        }
       }
     } else if (key === 'canonical_url' || key === 'canonicalurl') {
       const val = unquoteYamlString(rawValue);

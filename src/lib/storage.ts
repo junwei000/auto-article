@@ -1,10 +1,12 @@
 import {
+  createEmptyAmebaArticle,
   createEmptyDevtoArticle,
   createEmptyMediumArticle,
   createEmptySubstackArticle,
   createInitialWorkspaceState,
 } from '../data/platforms';
 import type {
+  AmebaArticle,
   DevtoArticle,
   MediumArticle,
   PlatformId,
@@ -12,6 +14,7 @@ import type {
   ViewMode,
   WorkspaceState,
 } from '../types/article';
+import { normalizeHashtag } from './ameba-html';
 
 export const STORAGE_KEY = 'auto-article:workspace:v1';
 
@@ -30,8 +33,25 @@ function sanitizeStringArray(value: unknown): string[] {
   return value.filter((item): item is string => typeof item === 'string' && item.trim().length > 0);
 }
 
+function sanitizeAmebaTags(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const item of value) {
+    if (typeof item !== 'string') continue;
+    const cleaned = normalizeHashtag(item);
+    if (!cleaned) continue;
+    const key = cleaned.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      result.push(cleaned);
+    }
+  }
+  return result;
+}
+
 function isPlatformId(value: unknown): value is PlatformId {
-  return value === 'devto' || value === 'medium' || value === 'substack';
+  return value === 'devto' || value === 'medium' || value === 'substack' || value === 'ameba';
 }
 
 function isViewMode(value: unknown): value is ViewMode {
@@ -86,6 +106,21 @@ function sanitizeSubstack(raw: unknown): SubstackArticle {
   };
 }
 
+function sanitizeAmeba(raw: unknown): AmebaArticle {
+  const base = createEmptyAmebaArticle(true);
+  if (!raw || typeof raw !== 'object') return base;
+  const r = raw as Record<string, unknown>;
+  return {
+    enabled: typeof r.enabled === 'boolean' ? r.enabled : base.enabled,
+    title: typeof r.title === 'string' ? r.title : base.title,
+    body: typeof r.body === 'string' ? r.body : base.body,
+    seoTitle: typeof r.seoTitle === 'string' ? r.seoTitle : base.seoTitle,
+    tags: sanitizeAmebaTags(r.tags),
+    publishMode:
+      r.publishMode === 'fill' || r.publishMode === 'publish' ? r.publishMode : 'draft',
+  };
+}
+
 export function sanitizeWorkspaceState(raw: unknown): WorkspaceState {
   const fallback = createInitialWorkspaceState();
   if (!raw || typeof raw !== 'object') return fallback;
@@ -100,6 +135,7 @@ export function sanitizeWorkspaceState(raw: unknown): WorkspaceState {
       devto: sanitizeDevto(articlesObj.devto),
       medium: sanitizeMedium(articlesObj.medium),
       substack: sanitizeSubstack(articlesObj.substack),
+      ameba: sanitizeAmeba(articlesObj.ameba),
     },
     updatedAt: typeof r.updatedAt === 'number' ? r.updatedAt : null,
   };

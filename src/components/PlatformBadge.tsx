@@ -40,15 +40,28 @@ export function PlatformIcon({ platform, size = 'md' }: PlatformIconProps) {
     );
   }
 
+  if (platform === 'substack') {
+    return (
+      <span
+        aria-hidden="true"
+        className={`inline-flex shrink-0 items-center justify-center bg-[#FF6719] text-white shadow-2xs ${sizeClass}`}
+      >
+        <svg viewBox="0 0 24 24" className="h-[58%] w-[58%] fill-current">
+          <rect x="4" y="4" width="16" height="2.4" rx="0.6" />
+          <rect x="4" y="8.2" width="16" height="2.4" rx="0.6" />
+          <path d="M4 12.4h16v7.8l-8-4.5-8 4.5v-7.8Z" />
+        </svg>
+      </span>
+    );
+  }
+
   return (
     <span
       aria-hidden="true"
-      className={`inline-flex shrink-0 items-center justify-center bg-[#FF6719] text-white shadow-2xs ${sizeClass}`}
+      className={`inline-flex shrink-0 items-center justify-center bg-gradient-to-br from-[#00A95F] to-[#2D8C3C] font-bold tracking-tight text-white shadow-2xs ${sizeClass}`}
     >
-      <svg viewBox="0 0 24 24" className="h-[58%] w-[58%] fill-current">
-        <rect x="4" y="4" width="16" height="2.4" rx="0.6" />
-        <rect x="4" y="8.2" width="16" height="2.4" rx="0.6" />
-        <path d="M4 12.4h16v7.8l-8-4.5-8 4.5v-7.8Z" />
+      <svg viewBox="0 0 24 24" className="h-[64%] w-[64%] fill-current">
+        <path d="M12 4.2 5.4 19.2h2.7l1.35-3.25h5.1l1.35 3.25h2.7L12 4.2Zm-1.55 9.35L12 9.7l1.55 3.85h-3.1Z" />
       </svg>
     </span>
   );

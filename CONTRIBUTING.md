@@ -53,7 +53,7 @@ Auto Article supports 5 languages: English (`en`), Simplified Chinese (`zh`), Ru
 ## Security & Scope Notes
 
 - Never introduce raw HTML rendering in the Markdown preview (no `dangerouslySetInnerHTML`, no `rehype-raw`).
-- Keep Chrome extension permissions minimal (`storage` only in `v0.1.0`, zero site or browsing-history permissions).
+- Keep Chrome extension permissions minimal (`storage`, `scripting`, and `host_permissions` scoped strictly to `https://blog.ameba.jp/*` and `https://www.ameba.jp/*`; never request broad `tabs` or browsing-history permissions).
 - Never commit API keys, tokens, personal local paths, or sensitive data.
 
 ## Pull Request Process

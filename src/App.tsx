@@ -5,6 +5,7 @@ import { PlatformSidebar } from './components/PlatformSidebar';
 import { PublishModal } from './components/PublishModal';
 import { WorkspaceEditor } from './components/WorkspaceEditor';
 import {
+  createEmptyAmebaArticle,
   createEmptyArticles,
   createEmptyDevtoArticle,
   createEmptyMediumArticle,
@@ -16,10 +17,12 @@ import { getSampleArticles } from './data/samples';
 import type { Locale } from './i18n';
 import { I18nContext, useI18n } from './i18n/context';
 import { I18nProvider } from './i18n/I18nProvider';
+import { normalizeHashtag } from './lib/ameba-html';
 import type { ParsedMarkdownFile } from './lib/markdown';
 import { loadWorkspaceState, saveWorkspaceState } from './lib/storage';
 import { getPreflightSummary } from './lib/validation';
 import type {
+  AmebaArticle,
   DevtoArticle,
   MediumArticle,
   PlatformId,
@@ -223,6 +226,23 @@ function WorkspaceApp({ publishStepDelayMs }: Pick<AppProps, 'publishStepDelayMs
     [updateWorkspace],
   );
 
+  const handleUpdateAmeba = useCallback(
+    (patch: Partial<AmebaArticle>) => {
+      updateWorkspace((prev) => ({
+        ...prev,
+        updatedAt: Date.now(),
+        articles: {
+          ...prev.articles,
+          ameba: {
+            ...prev.articles.ameba,
+            ...patch,
+          },
+        },
+      }));
+    },
+    [updateWorkspace],
+  );
+
   const handleImportMarkdown = useCallback(
     (platform: PlatformId, parsed: ParsedMarkdownFile) => {
       const { frontmatter, body } = parsed;
@@ -265,17 +285,38 @@ function WorkspaceApp({ publishStepDelayMs }: Pick<AppProps, 'publishStepDelayMs
           };
         }
 
+        if (platform === 'substack') {
+          return {
+            ...prev,
+            updatedAt: Date.now(),
+            articles: {
+              ...current,
+              substack: {
+                ...current.substack,
+                title: frontmatter.title ?? current.substack.title,
+                subtitle: frontmatter.subtitle ?? current.substack.subtitle,
+                body,
+                tags: frontmatter.tags ?? current.substack.tags,
+              },
+            },
+          };
+        }
+
+        const normalizedAmebaTags = frontmatter.tags
+          ? frontmatter.tags.map((tag) => normalizeHashtag(tag)).filter(Boolean)
+          : current.ameba.tags;
+
         return {
           ...prev,
           updatedAt: Date.now(),
           articles: {
             ...current,
-            substack: {
-              ...current.substack,
-              title: frontmatter.title ?? current.substack.title,
-              subtitle: frontmatter.subtitle ?? current.substack.subtitle,
+            ameba: {
+              ...current.ameba,
+              title: frontmatter.title ?? current.ameba.title,
+              seoTitle: frontmatter.seoTitle ?? current.ameba.seoTitle,
               body,
-              tags: frontmatter.tags ?? current.substack.tags,
+              tags: normalizedAmebaTags,
             },
           },
         };
@@ -314,7 +355,9 @@ function WorkspaceApp({ publishStepDelayMs }: Pick<AppProps, 'publishStepDelayMs
             ? createEmptyDevtoArticle(enabled)
             : platform === 'medium'
               ? createEmptyMediumArticle(enabled)
-              : createEmptySubstackArticle(enabled);
+              : platform === 'substack'
+                ? createEmptySubstackArticle(enabled)
+                : createEmptyAmebaArticle(enabled);
 
         return {
           ...prev,
@@ -380,6 +423,7 @@ function WorkspaceApp({ publishStepDelayMs }: Pick<AppProps, 'publishStepDelayMs
           onUpdateDevto={handleUpdateDevto}
           onUpdateMedium={handleUpdateMedium}
           onUpdateSubstack={handleUpdateSubstack}
+          onUpdateAmeba={handleUpdateAmeba}
           onImportMarkdown={handleImportMarkdown}
           onCopyFromPlatform={handleCopyFromPlatform}
           onClearPlatform={handleClearPlatform}

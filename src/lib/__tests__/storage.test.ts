@@ -60,5 +60,95 @@ describe('workspace storage adapter', () => {
     const restored = await loadWorkspaceState();
     expect(restored.activePlatform).toBe('devto');
     expect(restored.articles.devto.enabled).toBe(true);
+    expect(restored.articles.ameba.enabled).toBe(true);
+    expect(restored.articles.ameba.publishMode).toBe('draft');
+  });
+
+  it('migrates legacy 3-platform storage seamlessly by adding default Ameba without losing existing drafts', async () => {
+    const legacyState = {
+      activePlatform: 'medium',
+      viewMode: 'edit',
+      updatedAt: 1700000001234,
+      articles: {
+        devto: {
+          enabled: true,
+          title: 'Legacy Dev.to Title',
+          body: 'Legacy Dev.to Body',
+          tags: ['typescript'],
+          canonicalUrl: 'https://example.dev/legacy',
+          coverImageUrl: '',
+          series: 'Legacy Series',
+          publishMode: 'publish',
+        },
+        medium: {
+          enabled: false,
+          title: 'Legacy Medium Title',
+          subtitle: 'Legacy Subtitle',
+          body: 'Legacy Medium Body',
+          tags: ['SEO'],
+          canonicalUrl: '',
+          publishMode: 'unlisted',
+        },
+        substack: {
+          enabled: true,
+          title: 'Legacy Substack Title',
+          subtitle: 'Substack sub',
+          body: 'Legacy Substack Body',
+          tags: ['newsletter'],
+          audience: 'paid',
+          sendEmail: false,
+          publishMode: 'draft',
+        },
+      },
+    };
+
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(legacyState));
+    const restored = await loadWorkspaceState();
+
+    // All legacy drafts preserved intact
+    expect(restored.activePlatform).toBe('medium');
+    expect(restored.viewMode).toBe('edit');
+    expect(restored.articles.devto.title).toBe('Legacy Dev.to Title');
+    expect(restored.articles.devto.publishMode).toBe('publish');
+    expect(restored.articles.medium.enabled).toBe(false);
+    expect(restored.articles.medium.publishMode).toBe('unlisted');
+    expect(restored.articles.substack.audience).toBe('paid');
+    expect(restored.articles.substack.sendEmail).toBe(false);
+
+    // Ameba seamlessly populated with clean defaults
+    expect(restored.articles.ameba).toEqual({
+      enabled: true,
+      title: '',
+      body: '',
+      seoTitle: '',
+      tags: [],
+      publishMode: 'draft',
+    });
+  });
+
+  it('sanitizes Ameba hashtags and publishMode accurately', async () => {
+    const raw = {
+      activePlatform: 'ameba',
+      viewMode: 'split',
+      updatedAt: 1700000009999,
+      articles: {
+        ameba: {
+          enabled: true,
+          title: 'Ameba Post',
+          body: 'Body text',
+          seoTitle: 'SEO Display Title',
+          tags: ['#アメブロ', '＃SEO', 'seo', '  ブログ  '],
+          publishMode: 'fill',
+        },
+      },
+    };
+
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(raw));
+    const restored = await loadWorkspaceState();
+
+    expect(restored.activePlatform).toBe('ameba');
+    expect(restored.articles.ameba.seoTitle).toBe('SEO Display Title');
+    expect(restored.articles.ameba.tags).toEqual(['アメブロ', 'SEO', 'ブログ']);
+    expect(restored.articles.ameba.publishMode).toBe('fill');
   });
 });

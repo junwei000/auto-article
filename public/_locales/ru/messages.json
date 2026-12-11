@@ -4,7 +4,7 @@
     "description": "Название расширения в Chrome."
   },
   "extDescription": {
-    "message": "Мультиплатформенная SEO-студия Markdown для Dev.to, Medium и Substack с независимыми черновиками и проверкой перед публикацией.",
+    "message": "SEO-студия Markdown для Dev.to, Medium, Substack и Ameba Blog с независимыми черновиками и автозаполнением Ameba.",
     "description": "Краткое описание расширения."
   },
   "actionTitle": {

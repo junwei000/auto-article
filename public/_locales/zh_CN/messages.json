@@ -4,7 +4,7 @@
     "description": "Chrome 扩展名称"
   },
   "extDescription": {
-    "message": "面向 Dev.to、Medium 与 Substack 的多平台 SEO Markdown 编辑与发布工作台，支持独立草稿与发布前校验。",
+    "message": "面向 Dev.to、Medium、Substack 与 Ameba 的多平台 SEO Markdown 工作台，支持独立草稿与 Ameba 自动填表发布。",
     "description": "Chrome 扩展简介"
   },
   "actionTitle": {

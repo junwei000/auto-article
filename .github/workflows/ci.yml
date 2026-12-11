@@ -53,8 +53,19 @@ jobs:
             if (manifest.manifest_version !== 3 || manifest.default_locale !== "en") {
               throw new Error("Invalid manifest_version or default_locale");
             }
-            if (JSON.stringify(manifest.permissions) !== JSON.stringify(["storage"])) {
+            if (JSON.stringify(manifest.permissions) !== JSON.stringify(["storage", "scripting"])) {
               throw new Error("Unexpected manifest permissions: " + JSON.stringify(manifest.permissions));
+            }
+            if (manifest.permissions.includes("tabs")) {
+              throw new Error("Manifest must not request broad tabs permission");
+            }
+            if (
+              JSON.stringify(manifest.host_permissions) !==
+              JSON.stringify(["https://blog.ameba.jp/*", "https://www.ameba.jp/*"])
+            ) {
+              throw new Error(
+                "Unexpected manifest host_permissions: " + JSON.stringify(manifest.host_permissions),
+              );
             }
             const msgKeys = ["extName", "extDescription", "actionTitle"];
             for (const locale of ["en", "zh_CN", "ru", "ja", "ko"]) {

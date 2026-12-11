@@ -44,6 +44,11 @@ export function MarkdownPreview({ platform, articles }: MarkdownPreviewProps) {
               {t('preview.seriesBadge', { series: articles.devto.series.trim() })}
             </span>
           )}
+          {platform === 'ameba' && articles.ameba.seoTitle.trim() && (
+            <span className="max-w-[320px] truncate rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700">
+              {t('preview.seoTitleBadge', { seoTitle: articles.ameba.seoTitle.trim() })}
+            </span>
+          )}
         </div>
 
         {!hasContent ? (

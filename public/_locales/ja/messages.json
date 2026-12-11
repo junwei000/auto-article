@@ -4,7 +4,7 @@
     "description": "Chrome拡張機能の名前"
   },
   "extDescription": {
-    "message": "Dev.to・Medium・Substack向けのマルチプラットフォームSEO Markdown編集・公開前チェックワークスペース。",
+    "message": "Dev.to・Medium・Substack・Amebaブログ向けのマルチプラットフォームSEO Markdown編集とAmeba自動入力ツール。",
     "description": "Chrome拡張機能の説明"
   },
   "actionTitle": {
